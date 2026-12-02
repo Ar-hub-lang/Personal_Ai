@@ -24,9 +24,9 @@ def test_audit_policy_filters_payloads_and_hides_internal_ids(monkeypatch, tmp_p
     assert set(result[0]) == {"time", "action", "event", "before", "after", "risk"}
     assert token not in json.dumps(result)
     actions = make_request("GET", "/repairs/policy").raise_for_status().json()["actions"]
-    assert len(actions) == 9 and all(action["rollback"] for action in actions)
+    assert len(actions) == 10 and all(action["rollback"] for action in actions)
     assert {action["action"] for action in actions if action["risk"] == "medium"} == {
-        "turn-on-macos-wifi", "restore-automatic-wifi-dns",
+        "turn-on-macos-wifi", "restore-automatic-wifi-dns", "restore-wifi-proxy",
     }
 
 

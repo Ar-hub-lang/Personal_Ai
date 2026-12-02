@@ -318,4 +318,4 @@ def assess(
         return Finding(f"DNS resolved {TEST_HOST}, but the HTTPS test received no response.", details, "attention")
     details[STAGE] = NetworkStage.COMPLETE
     details["HTTPS reachability"] = f"HTTP {status}"
-    return Finding(f"{TEST_HOST} responded over HTTPS (HTTP {status}).", details)
+    return Finding(f"{TEST_HOST} responded over direct HTTPS (HTTP {status}). Proxy settings were not tested.", details)

@@ -43,14 +43,16 @@ MEASUREMENT_NOTES = {
     "network": "A default route identifies an interface. Its presence does not verify internet access.",
     "connectivity": ("IP and MAC addresses, interface names, gateways, and resolver addresses are withheld. "
                      "A usable local IP and route do not prove internet access. The optional probe tests "
-                     "one hostname only. An unrequested or skipped probe is not a failed probe."),
+                     "one hostname only. An unrequested or skipped probe is not a failed probe. "
+                     "When Wi-Fi is connected and a usable address and default route exist, a disconnected "
+                     "Ethernet interface is not evidence of the cause."),
     "dns": "The check attempts to resolve one test hostname. It does not test every site or general connectivity.",
     "ports": ("Describe the ports and reported process IDs. The process count does not tell us the socket count. "
               "A listener could prevent another app from binding the same address and port. "
               "The user’s intended app and any failed bind attempt are unknown, so a conflict is unconfirmed."),
     "processes": "Process load is sampled. High usage alone does not show that a process is faulty.",
     "logs": "Only counts are available. They cannot identify a particular error or its cause.",
-    "database": "This check reads the app's SQLite schema. It does not verify every record or query.",
+    "database": "This check opens the app's index read-only and runs a SQLite quick integrity check when possible.",
     "docker": "An unavailable engine can be stopped, starting, or inaccessible to the current user.",
 }
 

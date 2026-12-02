@@ -55,6 +55,7 @@ MEASURED_NETWORK_FIELDS = (
     "Configured DNS servers", "DNS lookup", "HTTPS reachability",
 )
 EXTERNAL_STAGES = {NetworkStage.DNS, NetworkStage.HTTPS, NetworkStage.COMPLETE}
+REPORTED_SITE = "User-reported failing site"
 
 
 class NetworkRequest(BaseModel):
@@ -67,10 +68,15 @@ class ResolutionRequest(NetworkRequest):
     snapshot: Annotated[str, Field(min_length=1, max_length=SNAPSHOT_LIMIT)] | None = None
     check: Annotated[str, Field(min_length=1, max_length=32)] | None = None
     port: Annotated[int, Field(strict=True, ge=1, le=65535)] | None = None
+    site_issue: StrictBool = False
+    affected_site: Annotated[str, StringConstraints(
+        strip_whitespace=True, min_length=1, max_length=253, pattern=r"^[A-Za-z0-9][A-Za-z0-9.-]*$",
+    )] | None = None
 
 
 class VerificationRequest(NetworkRequest):
     snapshot: Annotated[str, Field(min_length=1, max_length=SNAPSHOT_LIMIT)]
+    site_opened: StrictBool | None = None
 
 
 def load_reading(snapshot: str) -> dict:
@@ -240,7 +246,7 @@ def compare_readings(before: Finding, after: Finding) -> dict:
 
 
 def measured_plan(check: str, finding: Finding, port: int | None = None,
-                  snapshot: str | None = None, *, filtered: bool = False) -> dict:
+                  snapshot: str | None = None, *, filtered: bool = False, reported_site: str | None = None) -> dict:
     network = check == "connectivity"
     if network:
         details = assessment(finding)
@@ -253,16 +259,35 @@ def measured_plan(check: str, finding: Finding, port: int | None = None,
     safe_finding = Finding(finding.summary, details["evidence"], finding.status)
     if network and STAGE in finding.details:
         safe_finding.details = {**safe_finding.details, STAGE: finding.details[STAGE]}
+    escalation = (
+        "If the issue continues, contact your IT support team. Share the check summary, when it happened, "
+        "and whether another device was affected."
+        if finding.status != "ok" else None
+    )
+    if reported_site:
+        safe_finding.details = {**safe_finding.details, REPORTED_SITE: reported_site}
+        details["evidence"] = {**details["evidence"], REPORTED_SITE: reported_site}
+        if finding.status == "ok":
+            comparison = (f"DNS and direct HTTPS to {TEST_HOST} passed."
+                          if get_stage(finding) == NetworkStage.COMPLETE else
+                          "The local connection check passed; internet reachability was not tested.")
+            details.update(status="attention", confidence="Site failure reported. Cause unconfirmed.",
+                           summary=f"{comparison} You reported that {reported_site} still fails.")
+            escalation = (
+                f"If the site still fails, contact IT or the service owner. {comparison} "
+                f"You reported that {reported_site} could not be opened. Share when it failed and any browser error."
+            )
+            steps = [{
+                "title": "Retry the affected site",
+                "instruction": "Open the original site in your browser. Record whether it opens or what error you see.",
+            }]
     return {
         "check": check,
         "port": port,
         "assessment": details,
         "steps": steps,
-        "escalation": (
-            "If the issue continues, contact your IT support team. Share the check summary, when it happened, "
-            "and whether another device was affected."
-            if finding.status != "ok" else None
-        ),
+        "escalation": escalation,
+        **({"site_issue": True} if reported_site else {}),
         "snapshot": snapshot or sign_finding(check, safe_finding, port=port, purpose="resolution"),
     }
 
@@ -271,19 +296,26 @@ def measured_plan(check: str, finding: Finding, port: int | None = None,
 def plan(request: Request, response: Response, body: ResolutionRequest) -> dict:
     diagnostics.require_local(request)
     response.headers["Cache-Control"] = "no-store"
+    reported_site = body.affected_site or ("the affected site" if body.site_issue else None)
     if body.snapshot is not None:
         if body.check is not None or body.port is not None or body.probe_internet:
             raise HTTPException(422, "Run a new check to change measurement settings.")
         reading = load_reading(body.snapshot)
         check, port = reading["check"], reading.get("port")
+        if reported_site and check != "connectivity":
+            raise HTTPException(422, "Report an affected site under Wi-Fi & Internet.")
+        reported_site = reported_site or reading["finding"]["details"].get(REPORTED_SITE)
         return measured_plan(
             check, Finding(**reading["finding"]), port,
-            body.snapshot if check == "connectivity" else None,
+            body.snapshot if check == "connectivity" and not reported_site else None,
             filtered=reading.get("purpose") == "resolution",
+            reported_site=reported_site,
         )
     check = body.check or "connectivity"
     validate_measurement(check, body.probe_internet, body.port)
-    return measured_plan(check, measure(check, body.probe_internet, body.port), body.port)
+    if reported_site and check != "connectivity":
+        raise HTTPException(422, "Report an affected site under Wi-Fi & Internet.")
+    return measured_plan(check, measure(check, body.probe_internet, body.port), body.port, reported_site=reported_site)
 
 
 @router.post("/verify")
@@ -293,17 +325,30 @@ def verify(request: Request, response: Response, body: VerificationRequest) -> d
     check, port = reading["check"], reading.get("port")
     validate_measurement(check, body.probe_internet, port)
     before = Finding(**reading["finding"])
+    reported_site = before.details.get(REPORTED_SITE) if check == "connectivity" else None
+    if body.site_opened is not None and not reported_site:
+        raise HTTPException(422, "Run a check with an affected site before reporting its result.")
     after = measure(check, body.probe_internet, port)
     if check == "connectivity":
         outcome = compare_readings(before, after)
         previous_values = assessment(before)["evidence"]
+        if reported_site:
+            previous_values[REPORTED_SITE] = reported_site
+            if after.status == "ok":
+                if body.site_opened is True:
+                    outcome = {"state": "reported_resolved", "message": f"You confirmed that {reported_site} opens again."}
+                    reported_site = None
+                elif body.site_opened is False:
+                    outcome = {"state": "needs_attention", "message": f"You reported that {reported_site} is still failing."}
+                elif outcome["state"] != "inconclusive":
+                    outcome = {"state": "inconclusive", "message": f"Retry {reported_site} in your browser to verify the original task."}
     else:
         outcome = measurements.compare_measurements(check, before, after, port)
         if reading.get("purpose") == "resolution" or check == "slow-computer":
             previous_values = before.details
         else:
             previous_values = measurements.safe_evidence(check, before)
-    latest = measured_plan(check, after, port)
+    latest = measured_plan(check, after, port, reported_site=reported_site)
     if outcome["state"] == "inconclusive":
         latest["snapshot"] = body.snapshot
     response.headers["Cache-Control"] = "no-store"

@@ -98,18 +98,21 @@ def test_invalid_sqlite_backup_keeps_the_damaged_file(managed):
     assert not original.path.with_name("staged").exists()
 
 
-def test_coverage_has_all_diagnostic_fields_and_only_supported_actions(managed, monkeypatch):
+def test_coverage_links_to_live_checks_and_settings(monkeypatch):
     monkeypatch.setattr(sample_repairs.platform, "system", lambda: "Darwin")
-    monkeypatch.setattr(managed["dns"], "supported", lambda: True)
     data = make_request("GET", "/repairs/coverage").raise_for_status().json()
     by_field = {row["id"]: row for row in data["fields"]}
     assert set(by_field) == set(diagnostics.CHECKS)
-    assert {key for key, row in by_field.items() if row["level"] == "test"} == {"ports", "python", "database", "dns"}
+    assert {key: row["repair"] for key, row in by_field.items() if row["level"] == "live"} == {
+        "ports": "ports-live-check", "python": "python-live-check", "database": "database-live-check",
+    }
+    assert by_field["dns"]["repair"] == "network-dns-repair" and by_field["dns"]["level"] == "setting"
     assert by_field["hardware"]["level"] == by_field["logs"]["level"] == "diagnostic"
     assert by_field["docker"]["level"] == "guided"
     monkeypatch.setattr(sample_repairs.platform, "system", lambda: "Windows")
     windows = make_request("GET", "/repairs/coverage").raise_for_status().json()
-    assert all(row["repair"] is None for row in windows["fields"])
+    assert all(row["level"] == "live" for row in windows["fields"] if row["repair"])
+    assert next(row for row in windows["fields"] if row["id"] == "dns")["repair"] is None
 
 
 def test_fixture_routes_require_local_origin_and_fixed_targets(managed):

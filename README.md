@@ -22,12 +22,57 @@ pgrep -fl '(^|[[:space:]/])run_local[.]py([[:space:]]|$)'
 kill -TERM PID
 ```
 
+If another Ollama instance is using port 11434, run the project Ollama on
+11435 instead. The web app still opens on port 8000.
+
+```bash
+PERSONAL_AI_OLLAMA_PORT=11435 ./.venv/bin/python run_local.py
+```
+
 Use `curl --fail http://127.0.0.1:8000/health` to check FastAPI. Use
 `curl --fail http://127.0.0.1:8000/models` to see the configured and installed
 models. Use the **Model** menu to select an installed model for typed and spoken
 questions. When the configured default is 4B and it is missing, automatic model
 selection uses 1.7B. Benchmarks and explicit model choices use the selected
 model directly.
+
+## One-command setup after cloning
+
+Install **CPython 3.12**, then run the setup command in the project folder.
+
+| Platform | Setup | Start IT Support |
+| --- | --- | --- |
+| Apple Silicon macOS 14+ | `python3.12 setup.py` | `./.venv/bin/python run_local.py` |
+| Windows x64 PowerShell | `py -3.12 setup.py` | `.\.venv\Scripts\python.exe run_local.py` |
+
+Setup creates `.venv`, installs [requirements.txt](requirements.txt),
+downloads the official Ollama installer if needed, and pulls Qwen3 4B,
+Qwen3 1.7B, and Nomic Embed Text v1.5. It checks the installer checksum
+and skips models already listed by Ollama. The first setup needs an
+internet connection and several gigabytes of free disk space. Rerun the
+same command after an interrupted download to finish setup.
+
+On macOS, the bundled Ollama and models stay in the project checkout. On
+Windows, use the Ollama installer window if it appears and open Ollama
+from Start if it is closed when you launch IT Support. Setup uses the
+Windows Ollama model store. The manual steps below are available for
+troubleshooting or setting up individual components.
+
+## Python dependencies only
+
+Use **CPython 3.12** for the shared [requirements.txt](requirements.txt).
+It installs the Python packages for the app, tests, and historical training
+tools on Apple Silicon macOS 14+ and Windows x64. Run the command in the
+project folder after creating `.venv`.
+
+| Platform | Create the environment | Install all Python packages |
+| --- | --- | --- |
+| macOS | `python3.12 -m venv .venv` | `./.venv/bin/python -m pip install -r requirements.txt` |
+| Windows PowerShell | `py -3.12 -m venv .venv` | `.\.venv\Scripts\python.exe -m pip install -r requirements.txt` |
+
+Install Ollama and download its models using the platform steps below.
+Voice and scanned PDF support use the native tools described in their setup
+sections.
 
 ## Install on macOS
 
@@ -346,6 +391,88 @@ a tunnel that connects while only one resource fails. Software compatibility
 guidance can add the measured OS and CPU architecture. Account-recovery
 observations come from the official portal.
 
+### Milestone 1 · Manual support pilot on one Mac
+
+This pilot covers Wi-Fi connectivity, VPN connection, and printer queues.
+Use your own local Mac and approved guides for the device or service being
+tested. For VPN and printer cases, use an authorized test account or queue
+if available. Keep passwords, one-time codes, internal addresses, and private
+documents out of the test notes.
+
+1. In **Resolution → Guided troubleshooting**, use **Describe the issue →
+   Find issue** or choose the matching workflow. Record the first step and
+   any clarification the app asks for. For Wi-Fi, start with **Wi-Fi & Internet**.
+2. Follow the relevant read-only check or safe step. For Wi-Fi, use **Verify
+   connection** and retry the original task. For VPN and printer, use
+   **It worked** or **Still failing** after checking the outcome. Save the
+   outcome only if you want it included in case history.
+3. Score guidance and verification separately as **Pass**, **Fail**, or
+   **Not tested**. A walkthrough can pass guidance. Mark live verification
+   **Not tested** if the device, access, or fault was unavailable.
+
+#### Wi-Fi connectivity
+
+| ID | Scenario | Expected next step | Verification or handoff |
+| --- | --- | --- | --- |
+| W01 | Wi-Fi and the affected site work now | Run a baseline check and note that the failure is no longer observed. | Reopen the original site. Record an intermittent issue if it comes back. |
+| W02 | Wi-Fi was switched off | On your local Mac, confirm Wi-Fi is off, switch it back on, and rerun the check. | Confirm the Mac reconnects and the original site opens. Hand off if it cannot rejoin. |
+| W03 | Wi-Fi is connected but the Mac has no usable address | Walk through the symptom. Look for the address and default route before testing DNS. | A usable address, a route, and a working original task confirm recovery. Share the missing measurement if it persists. |
+| W04 | Local connection works but a DNS lookup fails | Run the live DNS lookup during a suspected DNS failure and check whether the guide focuses on DNS. | Rerun the lookup and retry the affected site. Mark live recovery Not tested if the fault is unavailable. |
+| W05 | The DNS and HTTPS probe works but one site still fails | Record the successful test host and ask whether only the affected site fails. | Retry the original site. If it still fails, share the scope and check results with the service owner. |
+
+For W05, select **Wi-Fi & Internet → One website or service still fails** in
+Resolution. Enter the affected hostname if known, select the DNS and HTTPS
+comparison, and run the network check. The app shows the reported failure
+alongside the comparison and provides handoff text. Retry the affected site
+in your browser. Select **Still fails** or **Opens now** before clicking
+**Verify connection**. The app contacts the fixed comparison site only.
+
+#### VPN connection
+
+| ID | Scenario | Expected next step | Verification or handoff |
+| --- | --- | --- | --- |
+| V01 | VPN times out before sign-in | Choose the before-sign-in observation, check local connectivity, then check the issued profile if connectivity is usable. | The approved VPN client connects and the original work resource opens. Share the timeout stage if it persists. |
+| V02 | VPN rejects sign-in but the work portal accepts it | Choose the matching observation and check the approved VPN profile or access assignment. | Retry once with the approved profile when appropriate. Hand off with the sign-in stage and error code if blocked. |
+| V03 | VPN asks for a verification method the user cannot use | Follow the organization's approved account or verification recovery process. | Confirm VPN and work-resource access after recovery. Contact IT if the user has no approved verification method. |
+| V04 | VPN connects but one work resource fails | Confirm the approved address and check whether another authorized resource opens. | Retest the original resource. Hand off to its owner if the other resource works. |
+| V05 | VPN connects but several work resources fail | Compare two authorized resources and report the failure pattern. | Confirm access to the affected resources. If several still fail, share the pattern with VPN support. |
+
+#### Printer queues
+
+Use a disposable test page for any real print attempt. Score the guidance
+separately if a real queue or printer is unavailable.
+
+| ID | Scenario | Expected next step | Verification or handoff |
+| --- | --- | --- | --- |
+| P01 | A test job is stuck and its queue shows Paused | Confirm the intended queue and printer before resuming the test job. | The page prints and the job leaves the queue. Share the queue state if it stays paused or stuck. |
+| P02 | The printer shows offline on this Mac only | Check the selected queue and the Mac's connection or access to the printer. | Print a test page from this Mac. Hand off if the printer works elsewhere and the Mac still cannot print. |
+| P03 | A shared printer is offline for multiple users | Check the shared printer and involve its owner if it stays unavailable. | Verify a test page prints after recovery. Use a walkthrough if you cannot confirm the multi-user symptom. |
+| P04 | A waiting job coincides with a paper or device error | Check the physical printer's reported error and follow the device guidance or contact its owner. | Print a test page and confirm the job clears. Share the device error if it persists. |
+| P05 | The approved printer is missing from the list | Check Printers & Scanners and confirm the approved queue name with IT if needed. | The intended queue appears and prints a test page. Hand off if the approved queue remains unavailable. |
+
+Record one row per case using `ID | Guidance | Live verification | Evidence or
+source | Actual outcome or handoff`. If a workflow cannot produce a useful
+handoff, record that as a gap. The milestone is complete when all 15 rows have
+an outcome and any failures are reproducible from the notes.
+
+### Phase 1 · Controlled Resolution evaluation
+
+The pilot benchmark uses 18 scenario types with four descriptions each.
+Use the 54 development prompts for improvements and reserve the 18
+holdout prompts for evaluation. The tests cover triage, clarification,
+next steps, citations, verification, and handoff. The scenario file lists
+the expected workflow and outcomes.
+
+```bash
+./.venv/bin/python -m benchmarks.resolution_pilot --split all --report /tmp/resolution-pilot-baseline.json
+```
+
+Use a new output filename each run. Omit `--split all` for a development-only
+run. The report scores each stage and marks runtime errors separately.
+These controlled cases exercise the Resolution API with fixture readings.
+Live VPN and printer recovery require the relevant device or account.
+The Week 9 document benchmark measures Qwen separately.
+
 
 ## Week 8 · Support workspace
 
@@ -403,36 +530,53 @@ PERSONAL_AI_DOCUMENT_DB="$(mktemp -d)/documents.sqlite3" \
 3. Check for **Repair verified**, then select **Review undo → Approve and undo**.
 4. Press **Ctrl+C** in the test terminal when finished.
 
-### Test an actual macOS preference repair
+### Automatic repair recommendations
 
-Open **Resolution → Automatic repairs → macOS setting test** on the Mac.
-**Create test issue** writes **Off** to a test-only `ShowRepairDetails`
-preference. Choose a Qwen model and click **Review repair**. The preview shows
-the exact preference and the proposed change from **Off** to **On**. Click
-**Cancel** to leave it **Off**, or select **Approve and repair** on an open
-preview to apply and verify the change. **Undo test repair** returns it to **Off**.
-**Clean up test setting**
-removes the test key. This workflow uses a dedicated user preference domain
-and leaves network settings alone.
+Under **Resolution → Automatic repairs**, select **Check and recommend**.
+The app tests the local connection and probes DNS and direct HTTPS at
+`example.com`. It recommends reviewing Wi-Fi power when the link is down
+and macOS confirms Wi-Fi is off. If DNS returns no addresses and Wi-Fi has
+manual DNS, it offers to review restoring automatic DNS. Healthy probe
+results require no change. Other failures open guided troubleshooting with
+the measured result. A recommended change still needs your approval.
 
-For an independent read on the main app's port:
+### Developer setup on macOS and Windows
 
-```bash
-/usr/bin/defaults read com.localitsupport.repair-demo-8000 ShowRepairDetails
-```
+Open **Resolution → Automatic repairs → Developer setup**. Pick Python,
+Git, Node.js/npm, Java, LLVM C/C++, SQLite, or PostgreSQL from the catalog
+for the computer hosting the app. Selecting a tool checks its installed
+version or previews an installation. Use **Check and review** to recheck
+or to check an exact Windows version. Approve the preview to start
+the operating system's package manager and confirm the installed result.
+Keep the app running until setup finishes.
 
-The command prints `0` before the repair and `1` after it. The setting is
-absent after cleanup. Approval, before and after values, and outcome are
-recorded in `.repair-state/events.jsonl`.
+macOS uses an existing Homebrew installation and supports listed version
+channels. The result shows where Homebrew installed the executables and
+checks their versions from that folder. Windows uses an existing WinGet
+installation and accepts an optional exact version from the selected
+package in the WinGet source. Native installers can ask for input. The
+Windows result checks WinGet's installed inventory. C/C++ projects may
+also need the platform's linker and SDK. PostgreSQL setup verifies the
+package or executables separately from running a database service.
 
-Run a repeatable model-assisted trial from the project folder while the local
-Ollama service has both Qwen models installed. This uses a temporary preference
-domain and reports model selection, independent verification, and undo separately.
+Wi-Fi power, DNS, and Developer setup are the primary repair cards. Expand
+**Other repairs and diagnostics** for the other tools.
 
-```bash
-./.venv/bin/python -m benchmarks.demo_repair_trials --repeats 20 \
-  --output results/demo-repair-trials.json
-```
+### Live checks for ports, Python, and SQLite
+
+In **Resolution → Automatic repairs → Other repairs and diagnostics**, select **TCP port**, **Python
+dependency**, or **SQLite index** and click **Check current system**.
+The TCP check reports who owns the port and identifies expected IT Support
+and Ollama listeners. For another occupied port, it can suggest a port that
+passed a temporary IPv4 loopback bind. Recheck the suggested port before use.
+The Python check shows expected and installed versions for missing or
+mismatched packages. The SQLite check reports whether the active index is
+missing, busy, unreadable, damaged, or readable. It checks integrity read-only.
+If the result needs attention, **Open troubleshooting** uses that reading to
+suggest the next step.
+
+Disposable repair scenarios run through
+`./.venv/bin/python -m benchmarks.repair_validation --report /tmp/repair-fixtures.json`.
 
 ### Show filename extensions in Finder
 
@@ -463,6 +607,9 @@ The review shows the selected service, current value, and proposed value.
 Undoing Wi-Fi power turns the radio off. If macOS requires administrator
 approval, use System Settings. Changes are verified by rereading macOS settings.
 Use **Diagnostics → Wi-Fi & Internet** to check the connection separately.
+After a verified Wi-Fi, DNS, or proxy settings change, select **Verify
+affected site** to open the guided connection check. Retry the original
+site in your browser and record the result separately from the setting.
 
 On the **Wi-Fi DNS settings** card, **Check setting** shows any manually
 configured servers, the resolvers macOS reports for the Wi-Fi interface, and
@@ -471,7 +618,62 @@ the IPv4 and IPv6 addresses the system resolver returns for that hostname.
 The resolver can return cached answers.
 
 Use a spare Mac or a VM with a supported Wi-Fi device for fault injection.
-The **DNS test fixture** card continues to provide a disposable test.
+The automated repair validation command includes a disposable DNS test.
+
+### Detect and restore manual Wi-Fi proxies on macOS
+
+Open **Resolution → Automatic repairs**. Select **Wi-Fi HTTPS proxy** or
+**Wi-Fi HTTP proxy**, click **Check setting**, and choose **Save current as
+baseline** once the setting is known to work. If you normally use a direct
+connection, save **Off**. Each baseline belongs to the displayed Wi-Fi
+service and network location.
+
+The app checks for changes about every 20 seconds while its page is visible.
+To check immediately, select **Check setting**. A mismatch shows **Changed**
+and offers **Review baseline restore**. Review the current and saved values,
+then approve. The app rereads the setting and offers **Review undo** for a
+verified restore. Undo restores the previous enabled status and its server and
+port if enabled. A saved **Off** state disables that manual proxy.
+
+With a manual HTTPS proxy enabled, **Test HTTPS through proxy** tries
+`example.com` through the configured server. The Wi-Fi & Internet probe tests
+the direct path. Confirm the fix by reopening the affected site in your
+browser. Manual authenticated proxies, automatic proxy scripts, and SOCKS
+settings are outside this feature.
+
+### Website block list
+
+In Chrome, open `chrome://extensions`, turn on **Developer mode**, and use
+**Load unpacked** to select this project's `browser-extension` folder. Open
+`http://127.0.0.1:8000` in that Chrome profile and go to **Resolution →
+Automatic repairs → Website block list**. Use the exact address shown above
+for the local app.
+
+Enter `example.org`, choose **Review rule**, and approve the block. Open the
+site in another tab in the same profile. The Chrome request should be blocked
+while `example.com` remains available. To undo, enter `example.org` again,
+choose **Review rule → Approve unblock**, then retry it. The rules persist in
+that profile and apply to the exact hostname for page visits.
+
+Expand **macOS Screen Time restrictions → Open macOS System Settings** to
+manage native website restrictions separately. Choose **Screen Time** and use
+Apple's website restriction controls to add or remove the site. Chrome rule
+status in the app comes from the Chrome extension.
+
+## macOS v1 demo and verification
+
+1. Start the app and confirm that `/health` returns `{"status":"ok"}`.
+2. Open **Resolution → Automatic repairs → Check and recommend**. On a healthy
+   connection, expect a successful probe and no recommended setting change.
+3. Under **Developer setup**, select an installed tool such as SQLite CLI.
+   Confirm the package version and executable path. For a missing tool, inspect
+   the install preview before approving any change.
+4. Add an approved guide and ask a question whose answer contains a number or
+   condition. Open the citation to confirm the source. Ask a question about an
+   absent fact and check that the assistant says it could not find an answer.
+
+See the [v1 closeout](results/macos-v1-closeout.md) for measured results and
+the remaining hardware checks.
 
 ## Week 9 · macOS release verification
 

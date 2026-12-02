@@ -38,7 +38,7 @@ MEASUREMENTS = {
     "node": (("node", "npm", "Direct runtime packages checked", "Missing direct runtime packages", "npm lockfile"),
              "Check the Node.js toolchain",
              "Compare the Node.js and npm versions with the project requirements. If a tool is missing, use your approved setup and reopen the terminal."),
-    "database": (("SQLite version", "Schema objects"),
+    "database": (("SQLite version", "Schema objects", "Index status", "Quick integrity check"),
                  "Check the app’s index",
                  "Confirm that the app is using the intended knowledge collection. If its index is unavailable, locate the intended index and check access before attempting a rebuild."),
     "docker": (("Docker CLI installed", "Engine version", "Running containers", "Exited containers", "Dead containers",
@@ -58,6 +58,8 @@ def safe_evidence(check: str, finding: Finding) -> dict:
     if check == "ports":
         evidence = {key: "No visible listener" if value == "No visible listener" else "Listening"
                     for key, value in details.items() if re.fullmatch(r"TCP \d{1,5}", key)}
+        if "Expected listener" in details:
+            evidence["Expected listener"] = details["Expected listener"]
     if check == "processes":
         samples = [value for value in details.values() if re.fullmatch(r"[\d.]+% CPU, [\d.]+(?:%| MiB) RAM", str(value))]
         evidence = {f"Rank {rank} (by CPU)": value for rank, value in enumerate(samples, 1)}
@@ -120,6 +122,26 @@ def general_steps(check: str, finding: Finding) -> list[dict]:
 
 def evidence_steps(check: str, finding: Finding) -> list[dict]:
     details = finding.details
+    if check == "database" and details.get("Quick integrity check") == "Failed":
+        return [{"title": "Review the approved SQLite backup",
+                 "instruction": "Keep a copy of the affected index and ask the index owner to verify a backup before "
+                                "restoring or rebuilding. Repeat the integrity check after recovery."}]
+    if check == "database" and details.get("Index status") in {"Missing", "Busy", "Unreadable", "Check timed out"}:
+        title, instruction = {
+            "Missing": ("Locate the configured knowledge index",
+                        "Confirm that the app is using the intended collection and that its index has been created."),
+            "Busy": ("Wait for the current SQLite operation",
+                     "Let the current operation finish, then repeat the index check."),
+            "Unreadable": ("Review access to the index",
+                           "Ask the index owner to confirm the configured file and its read permissions."),
+            "Check timed out": ("Repeat after indexing finishes",
+                                "Wait for any document imports to finish, then repeat the integrity check."),
+        }[details["Index status"]]
+        return [{"title": title, "instruction": instruction}]
+    if check == "ports" and (port := details.get("Suggested IPv4 loopback port")):
+        return [{"title": "Check the suggested alternative port",
+                 "instruction": f"TCP {port} was available on IPv4 loopback during the check. Recheck it, then configure "
+                                "the affected app to use it if that app can change ports."}]
     if check == "dns" and details.get("Addresses returned") == 0:
         return [{"title": "Compare the active DNS configuration",
                  "instruction": "Check the DNS settings of the active network adapter against the approved settings. "
@@ -154,6 +176,8 @@ def explicit_port_outcome(before: Finding, after: Finding, port: int) -> dict | 
     if after.status == "unavailable" or after_value is None:
         return {"state": "inconclusive", "message": f"The follow-up could not establish whether TCP {port} has a listener."}
     if after_value == "Listening":
+        if expected := after.details.get("Expected listener"):
+            return {"state": "checked_again", "message": f"{expected} is expected to listen on TCP {port}."}
         return {"state": "needs_attention",
                 "message": f"TCP {port} has a visible listener. If your app cannot start, check who owns the port."}
     if before_value == "Listening":

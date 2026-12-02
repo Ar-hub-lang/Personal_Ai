@@ -205,3 +205,59 @@ def test_writes_use_only_the_native_adapter_and_reviewed_values(monkeypatch):
         ("/usr/sbin/networksetup", "-setdnsservers", "Test Wi-Fi", "Empty"),
         ("/usr/sbin/networksetup", "-setdnsservers", "Test Wi-Fi", "192.0.2.4"),
     ]
+
+
+@pytest.mark.parametrize("kind, original", [
+    ("http-proxy", ("off",)),
+    ("https-proxy", ("on", "original.invalid", "8080")),
+])
+def test_proxy_baseline_detects_drift_restores_and_undoes(configured, monkeypatch, kind, original):
+    manager, state = configured
+    state[kind] = network_repair.Reading("Automatic", "Wi-Fi", "en0", original)
+    status_path = f"{PREFIX}/{kind}/status"
+    current = make_request("GET", status_path).raise_for_status().json()
+    snapshot = {"target": current["target"], "value": current["value"]}
+    assert post(kind, "baseline", **{**snapshot, "value": "stale"}).status_code == 409
+    assert post(kind, "baseline", **snapshot).raise_for_status().json()["saved"]
+    assert post(kind, "baseline", **snapshot).status_code == 409
+    assert not manager.baseline_path(kind).stat().st_mode & 0o077
+
+    wrong = ("on", "proxy.invalid", "3128")
+    state[kind] = replace(state[kind], values=wrong)
+    monkeypatch.setattr(network_repair, "manager", network_repair.NetworkRepair(manager.directory))
+    current = make_request("GET", status_path).raise_for_status().json()
+    assert current["can_repair"] and current["value"] == "proxy.invalid:3128"
+    preview = post(kind, "preview").raise_for_status().json()
+    assert post(kind, "execute", approval=preview["approval"], approved=False).status_code == 403
+    state[kind] = replace(state[kind], location="Work")
+    assert post(kind, "execute", approval=preview["approval"], approved=True).status_code == 409
+    assert not make_request("GET", status_path).raise_for_status().json()["can_repair"]
+    state[kind] = replace(state[kind], location="Automatic")
+    preview = post(kind, "preview").raise_for_status().json()
+    assert post(kind, "execute", approval=preview["approval"], approved=True).raise_for_status().json()["verified"]
+    assert state[kind].values == original
+    current = make_request("GET", status_path).raise_for_status().json()
+    assert not current["can_repair"] and current["value"] == current["baseline"]
+    assert post(kind, "rollback", approved=True, repair_id=current["rollback_id"]).raise_for_status().json()["verified"]
+    assert state[kind].values == wrong
+    assert "proxy.invalid" not in make_request("GET", "/repairs/audit").text
+
+
+def test_proxy_probe_uses_only_reviewed_native_address_and_fixed_https_destination(configured, monkeypatch):
+    _, state = configured
+    state["https-proxy"] = network_repair.Reading("Automatic", "Wi-Fi", "en0", ("on", "2001:db8::1", "8080"))
+    calls = []
+
+    def command(*args, **kwargs):
+        calls.append(args)
+        return "200"
+
+    monkeypatch.setattr(network_repair.diagnostics, "command", command)
+    denied = make_request("POST", f"{PREFIX}/https-proxy/probe", headers={"Origin": "http://other.invalid"})
+    assert denied.status_code == 403 and not calls
+    assert post("https-proxy", "probe").raise_for_status().json() == {"reachable": True, "hostname": "example.com"}
+    assert calls[0][calls[0].index("--proxy") + 1] == "http://[2001:db8::1]:8080"
+    assert calls[0][-1] == "https://example.com/"
+    assert network_repair.manual_proxy("Enabled: No\nServer: \nPort: 0\nAuthenticated Proxy Enabled: 0") == ("off",)
+    with pytest.raises(network_repair.HTTPException):
+        network_repair.manual_proxy("Enabled: Yes\nServer: proxy.invalid\nPort: 80\nAuthenticated Proxy Enabled: 1")

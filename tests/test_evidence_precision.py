@@ -228,3 +228,13 @@ def test_project_title_can_be_followed_by_a_technology_list():
         "Warehouse stock dashboard", "React, PostgreSQL", "•", "Built the dashboard.",
         "Notebook classifier", "Python, CNN", "•", "Evaluated its predictions.",
     ]) == ["Warehouse stock dashboard", "Notebook classifier"]
+
+
+def test_unreleased_print_job_duration_keeps_the_matching_policy_and_citation():
+    question = "How long will Bramble Labs hold a print job if I never release it?"
+    wrong_policy = ("print.md", 1, "Bramble Labs keeps released print jobs for 2 hours.")
+    right_policy = ("print.md", 2, "Bramble Labs removes unreleased jobs after 25 minutes.")
+    assert rag_search.direct_guide_fact([wrong_policy, right_policy], question) == [right_policy]
+    assert rag_search.direct_guide_fact([wrong_policy], question) == []
+    conflicting = ("print.md", 3, "Bramble Labs removes unreleased jobs after 15 minutes.")
+    assert rag_search.direct_guide_fact([wrong_policy, right_policy, conflicting], question) == []

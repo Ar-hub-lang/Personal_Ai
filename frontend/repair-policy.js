@@ -12,7 +12,8 @@ async function showRepairPolicy() {
     const { actions, supported } = await policyData("/repairs/policy");
     const table = document.querySelector("#repair-policy-table");
     table.hidden = !supported;
-    document.querySelector("#repair-policy-actions").replaceChildren(...actions.map((action) => {
+    const liveActions = actions.filter(action => action.scope !== "Disposable test");
+    document.querySelector("#repair-policy-actions").replaceChildren(...liveActions.map((action) => {
       const row = document.createElement("tr");
       for (const value of [action.title, `${action.risk === "medium" ? "Medium" : "Low"} risk · ${action.scope}`, action.rollback]) {
         const cell = document.createElement("td");

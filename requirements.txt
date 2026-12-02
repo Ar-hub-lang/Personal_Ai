@@ -1,8 +1,15 @@
+# Use CPython 3.12. Full environment: Apple Silicon macOS 14+ or Windows x64.
+# pip resolves transitive dependencies for the current platform.
+
+# App, diagnostics, and document retrieval
 fastapi==0.165.0
-uvicorn==0.54.0
-pytest==9.2.0
 httpx==0.28.1
-torch==2.15.0
-numpy==2.5.5
-pypdf==7.1.1
 packaging==26.3
+pydantic==2.14.4
+pypdf==7.1.1
+uvicorn==0.54.0
+
+# Regression tests and historical local model tools
+numpy==2.5.5
+pytest==9.2.0
+torch==2.15.0

@@ -21,8 +21,10 @@ from backend import diagnostics, network_diagnostics, repair_policy, repairs
 from backend.diagnostic_result import CheckUnavailable
 
 
-Kind = Literal["wifi", "dns"]
-ACTIONS = {"wifi": "turn-on-macos-wifi", "dns": "restore-automatic-wifi-dns"}
+Kind = Literal["wifi", "dns", "http-proxy", "https-proxy"]
+PROXIES = {"http-proxy": "webproxy", "https-proxy": "securewebproxy"}
+ACTIONS = {"wifi": "turn-on-macos-wifi", "dns": "restore-automatic-wifi-dns",
+           **dict.fromkeys(PROXIES, "restore-wifi-proxy")}
 EXPECTED = {"wifi": ("on",), "dns": ()}
 PROGRAM = "/usr/sbin/networksetup"
 
@@ -64,6 +66,36 @@ def resolver_servers(device: str) -> dict[str, tuple[str, ...] | None]:
             "wifi_servers": network_diagnostics.dns_addresses(wifi)}
 
 
+def proxy_values(values: tuple[str, ...]) -> tuple[str, ...]:
+    if values == ("off",):
+        return values
+    mode, host, port = values
+    if mode != "on" or not port.isascii() or not port.isdecimal() or not 1 <= int(port) <= 65535:
+        raise ValueError("Invalid proxy mode or port")
+    try:
+        address = ipaddress.ip_address(host)
+        if "%" in host:
+            raise ValueError("Scoped addresses are unavailable")
+        host = str(address)
+    except ValueError:
+        if not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?\.?", host):
+            raise ValueError("Invalid proxy host") from None
+        host = host.lower()
+    return ("on", host, str(int(port)))
+
+
+def manual_proxy(output: str) -> tuple[str, ...]:
+    fields = dict(line.split(":", 1) for line in output.splitlines() if ":" in line)
+    fields = {key: value.strip() for key, value in fields.items()}
+    if fields.get("Authenticated Proxy Enabled") != "0":
+        raise HTTPException(409, "This check supports manual proxies without authentication.")
+    if fields.get("Enabled") == "No":
+        return ("off",)
+    if fields.get("Enabled") != "Yes":
+        raise ValueError("Unknown proxy state")
+    return proxy_values(("on", fields.get("Server", ""), fields.get("Port", "")))
+
+
 def native_read(kind: Kind) -> Reading:
     if platform.system() != "Darwin":
         raise HTTPException(409, "These network changes are available on macOS.")
@@ -82,6 +114,8 @@ def native_read(kind: Kind) -> Reading:
             if power is None:
                 raise ValueError("Unknown Wi-Fi power state")
             values = (power[1].lower(),)
+        elif kind in PROXIES:
+            values = manual_proxy(diagnostics.command(PROGRAM, f"-get{PROXIES[kind]}", service))
         else:
             text = diagnostics.command(PROGRAM, "-getdnsservers", service).strip()
             values = () if text == f"There aren't any DNS Servers set on {service}." else dns_values(text.splitlines())
@@ -95,18 +129,33 @@ def native_read(kind: Kind) -> Reading:
 def native_write(kind: Kind, reading: Reading, values: tuple[str, ...]) -> None:
     if kind == "wifi":
         diagnostics.command(PROGRAM, "-setairportpower", reading.device, values[0])
+    elif kind in PROXIES:
+        setting = PROXIES[kind]
+        if values[0] == "on":
+            diagnostics.command(PROGRAM, f"-set{setting}", reading.service, *values[1:], "off")
+        else:
+            diagnostics.command(PROGRAM, f"-set{setting}state", reading.service, "off")
     else:
         diagnostics.command(PROGRAM, "-setdnsservers", reading.service, *(values or ("Empty",)))
 
 
 def describe(kind, values):
+    if kind in PROXIES:
+        if values == ("off",):
+            return "Off"
+        host, port = values[1:]
+        return f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
     return values[0].capitalize() if kind == "wifi" else ", ".join(values) or "Automatic DNS"
 
 
 def audit_state(kind, values):
-    if kind == "wifi":
+    if kind == "wifi" or kind in PROXIES:
         return values[0]
     return "custom" if values else "automatic"
+
+
+def display_target(reading):
+    return f"{reading.service} ({reading.device}) · {reading.location}"
 
 
 class NetworkRepair:
@@ -134,10 +183,10 @@ class NetworkRepair:
         except OSError as error:
             raise HTTPException(503, "Network repair storage is busy or unavailable.") from error
 
-    def saved(self, kind):
+    def record(self, kind, path):
         try:
             repair_policy.private_directory(self.directory)
-            descriptor = os.open(self.undo_path(kind), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
             with os.fdopen(descriptor, "rb") as file:
                 repair_policy.private_file(os.fstat(file.fileno()))
                 data = json.loads(file.read(16384))
@@ -149,7 +198,8 @@ class NetworkRepair:
                     or not all(isinstance(value, str) for value in data["values"])):
                 raise ValueError("Invalid recovery record")
             values = tuple(data["values"])
-            if (kind == "wifi" and values != ("off",)) or (kind == "dns" and dns_values(values) != values):
+            if ((kind == "wifi" and values != ("off",)) or (kind == "dns" and dns_values(values) != values)
+                    or (kind in PROXIES and proxy_values(values) != values)):
                 raise ValueError("Invalid previous network settings")
             return data
         except FileNotFoundError:
@@ -157,39 +207,72 @@ class NetworkRepair:
         except (OSError, ValueError) as error:
             raise HTTPException(503, "The saved network settings could not be read safely.") from error
 
-    def save(self, kind, change_id, before):
+    def saved(self, kind):
+        return self.record(kind, self.undo_path(kind))
+
+    def write_record(self, path, change_id, before):
         with tempfile.NamedTemporaryFile(mode="w", dir=self.directory, encoding="utf-8", delete=False) as file:
             staged = Path(file.name)
             try:
                 json.dump({"id": change_id, "target": before.target, "values": before.values}, file)
                 file.flush()
                 os.fsync(file.fileno())
-                os.replace(staged, self.undo_path(kind))
+                os.replace(staged, path)
             finally:
                 staged.unlink(missing_ok=True)
 
+    def baseline_path(self, kind):
+        return self.directory / f"{kind}-baseline.json"
+
+    def expected(self, kind, reading):
+        if kind not in PROXIES:
+            return EXPECTED[kind]
+        baseline = self.record(kind, self.baseline_path(kind))
+        return tuple(baseline["values"]) if baseline and baseline["target"] == reading.target else None
+
+    def save_baseline(self, kind, target, value):
+        if kind not in PROXIES:
+            raise HTTPException(404, "Only manual proxy settings have a saved baseline.")
+        with self.locked():
+            reading = native_read(kind)
+            if target != display_target(reading) or value != describe(kind, reading.values):
+                raise HTTPException(409, "The proxy changed since it was checked. Check it again before saving.")
+            path = self.baseline_path(kind)
+            if self.record(kind, path):
+                raise HTTPException(409, "A baseline is already saved for this proxy.")
+            self.write_record(path, secrets.token_urlsafe(24), reading)
+        return {"saved": True}
+
     def status(self, kind):
         reading = native_read(kind)
+        expected = self.expected(kind, reading)
         saved = self.saved(kind)
-        undo = saved if saved and saved["target"] == reading.target and reading.values == EXPECTED[kind] else None
-        status = {"target": f"{reading.service} ({reading.device}) · {reading.location}",
-                  "value": describe(kind, reading.values), "can_repair": reading.values != EXPECTED[kind],
+        undo = saved if saved and saved["target"] == reading.target and reading.values == expected else None
+        status = {"target": display_target(reading),
+                  "value": describe(kind, reading.values), "can_repair": expected is not None and reading.values != expected,
                   "rollback_id": undo["id"] if undo else None,
                   "restore": describe(kind, undo["values"]) if undo else None}
         if kind == "dns":
             status["dns"] = {"manual_servers": reading.values, **resolver_servers(reading.device)}
+        if kind in PROXIES:
+            status.update(baseline=describe(kind, expected) if expected is not None else None,
+                          can_save=self.record(kind, self.baseline_path(kind)) is None,
+                          proxy_on=reading.values[0] == "on")
         return status
 
     def preview(self, kind):
         with self.locked():
             reading = native_read(kind)
-            if reading.values == EXPECTED[kind]:
+            expected = self.expected(kind, reading)
+            if expected is None:
+                raise HTTPException(409, "There is no baseline for the current Wi-Fi service.")
+            if reading.values == expected:
                 raise HTTPException(409, "The requested network setting is already active.")
             token = secrets.token_urlsafe(32)
-            self.offers[kind] = (token, time.monotonic() + repairs.PREVIEW_SECONDS, reading)
+            self.offers[kind] = (token, time.monotonic() + repairs.PREVIEW_SECONDS, reading, expected)
             return {"approval": token, "expires_in": repairs.PREVIEW_SECONDS, "action": ACTIONS[kind],
-                    "target": f"{reading.service} ({reading.device}) · {reading.location}",
-                    "before": describe(kind, reading.values), "expected": describe(kind, EXPECTED[kind])}
+                    "target": display_target(reading),
+                    "before": describe(kind, reading.values), "expected": describe(kind, expected)}
 
     def cancel(self, kind, token):
         with self.locked():
@@ -205,15 +288,15 @@ class NetworkRepair:
                 raise HTTPException(409, "Review the network change before approving it.")
             self.offers.pop(kind)
             before = native_read(kind)
-            if time.monotonic() >= offer[1] or before != offer[2]:
+            if time.monotonic() >= offer[1] or before != offer[2] or self.expected(kind, before) != offer[3]:
                 raise HTTPException(409, "The preview expired or the network setting changed. Review it again.")
-            return self.change(kind, before, EXPECTED[kind], secrets.token_urlsafe(24), undo=False)
+            return self.change(kind, before, offer[3], secrets.token_urlsafe(24), undo=False)
 
     def rollback(self, kind, change_id):
         with self.locked():
             before, saved = native_read(kind), self.saved(kind)
             if (not saved or not secrets.compare_digest(saved["id"], change_id)
-                    or before.target != saved["target"] or before.values != EXPECTED[kind]):
+                    or before.target != saved["target"] or before.values != self.expected(kind, before)):
                 raise HTTPException(409, "The network setting or service no longer matches the saved change.")
             return self.change(kind, before, tuple(saved["values"]), change_id, undo=True)
 
@@ -222,7 +305,7 @@ class NetworkRepair:
         before_state = audit_state(kind, before.values)
         repairs.write_audit(self.directory, ACTIONS[kind], change_id, event, before=before_state, risk="medium")
         if not undo:
-            self.save(kind, change_id, before)
+            self.write_record(self.undo_path(kind), change_id, before)
         try:
             latest = native_read(kind)
             if latest != before:
@@ -261,11 +344,46 @@ class PreviewRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class ProxyBaselineRequest(PreviewRequest):
+    target: str
+    value: str
+
+
 @router.get("/{kind}/status")
 def status(kind: Kind, request: Request, response: Response):
     diagnostics.require_local(request)
     response.headers["Cache-Control"] = "no-store"
     return manager.status(kind)
+
+
+@router.post("/{kind}/baseline")
+def baseline(kind: Kind, body: ProxyBaselineRequest, request: Request, response: Response):
+    repairs.require_browser_approval(request)
+    response.headers["Cache-Control"] = "no-store"
+    return manager.save_baseline(kind, body.target, body.value)
+
+
+@router.post("/https-proxy/probe")
+def proxy_probe(request: Request, response: Response):
+    repairs.require_browser_approval(request)
+    reading = native_read("https-proxy")
+    if reading.values == ("off",):
+        raise HTTPException(409, "The manual HTTPS proxy is off.")
+    if not diagnostics.CHECK_SLOTS.acquire(blocking=False):
+        raise HTTPException(503, "Other diagnostics are running. Try again shortly.")
+    try:
+        proxy = describe("https-proxy", reading.values)
+        output = diagnostics.command(
+            "/usr/bin/curl", "--disable", "--proxy", f"http://{proxy}", "--noproxy", "",
+            "--proto", "=https", "--max-time", "5", "--head", "--silent", "--output", os.devnull,
+            "--write-out", "%{http_code}", f"https://{network_diagnostics.TEST_HOST}/", timeout=7,
+        )
+    except (CheckUnavailable, OSError, subprocess.SubprocessError):
+        output = ""
+    finally:
+        diagnostics.CHECK_SLOTS.release()
+    response.headers["Cache-Control"] = "no-store"
+    return {"reachable": bool(re.fullmatch(r"[23]\d{2}", output)), "hostname": network_diagnostics.TEST_HOST}
 
 
 @router.post("/dns/lookup")

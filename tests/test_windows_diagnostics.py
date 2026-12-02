@@ -53,7 +53,7 @@ def test_windows_ports_use_numeric_local_filter_and_handle_no_owner(monkeypatch)
         return {"Owners": [{"Port": 9001, "Name": None, "Pid": 1090}]}
 
     monkeypatch.setattr(windows_diagnostics, "powershell", powershell)
-    assert run_check("ports", port=9001)["details"] == {"TCP 9001": "Unknown process (PID 1090)"}
+    assert run_check("ports", port=9001)["details"]["TCP 9001"] == "Unknown process (PID 1090)"
     monkeypatch.setattr(windows_diagnostics, "powershell", lambda script: {"Owners": []})
     assert run_check("ports", port=9001)["details"] == {"TCP 9001": "No visible listener"}
 

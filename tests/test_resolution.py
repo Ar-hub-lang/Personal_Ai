@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from backend import diagnostic_explanations, diagnostics
+from backend import diagnostic_explanations, diagnostics, resolution
 from backend.diagnostic_result import Finding
 from backend.network_diagnostics import NetworkStage, STAGE
 from test_diagnostics import make_request
@@ -69,6 +69,23 @@ def test_successful_external_probe_suggests_a_check_for_the_affected_service():
     result = post("plan", snapshot=snapshot).raise_for_status().json()
     assert result["assessment"]["possible_cause"] is None
     assert [step["title"] for step in result["steps"]] == ["Check the affected site or app"]
+
+
+def test_site_report_survives_verification_until_user_confirms_recovery(monkeypatch):
+    probe = Finding("Comparison site returned HTTP 200.", {STAGE: NetworkStage.COMPLETE})
+    monkeypatch.setattr(resolution, "measure", lambda *_: probe)
+    report = post("plan", check="connectivity", probe_internet=True,
+                  site_issue=True, affected_site="portal.example.org").raise_for_status().json()
+    assert report["assessment"]["status"] == "attention"
+    assert "portal.example.org" in report["escalation"]
+    assert "example.com passed" in report["escalation"]
+    assert post("plan", check="connectivity", affected_site="https://portal.example.org/").status_code == 422
+    assert post("plan", check="cpu", affected_site="portal.example.org").status_code == 422
+    for opened, expected in ((None, "inconclusive"), (False, "needs_attention"), (True, "reported_resolved")):
+        result = post("verify", snapshot=report["snapshot"], probe_internet=True,
+                      site_opened=opened).raise_for_status().json()
+        assert result["state"] == expected
+        assert bool(result["latest"]["escalation"]) == (opened is not True)
 
 
 @pytest.mark.parametrize("before_stage, after, probe, expected", [
@@ -450,6 +467,8 @@ def test_resolution_snapshot_does_not_accept_qwen_explanation():
     ("The printer disappeared from my devices.", {"workflow": "printer", "symptom": "missing"}),
     ("The printer says OFFLINE.", {"workflow": "printer", "symptom": "offline"}),
     ("GlobalProtect won’t connect.", {"workflow": "vpn", "symptom": "cannot-connect"}),
+    ("My VPN times out before I can sign in.", {"workflow": "vpn", "symptom": "cannot-connect"}),
+    ("My VPN times out before authentication.", {"workflow": "vpn", "symptom": "cannot-connect"}),
     ("Wi-Fi works fine, but GlobalProtect keeps timing out.", {"workflow": "vpn", "symptom": "cannot-connect"}),
     ("The VPN says connected but I can't access the intranet.", {"workflow": "vpn", "symptom": "resource"}),
     ("The VPN rejects my MFA verification.", {"workflow": "vpn", "symptom": "sign-in"}),

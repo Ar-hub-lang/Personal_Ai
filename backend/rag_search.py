@@ -107,17 +107,30 @@ def numbered_evidence(passages: list[Passage]) -> dict[int, Passage]:
 
 def direct_guide_fact(passages: list[Passage], question: str) -> list[Passage]:
     """Return a uniquely sourced duration or link instruction with strong topic overlap."""
-    topic = set(question_terms(question)) - {"long", "link", "click", "page", "website"}
     duration = re.match(r"how long\b", question, re.I)
     link = re.match(r"which link\b", question, re.I)
     if not (duration or link) or len({file for file, _, _ in passages}) != 1:
         return []
+    unreleased = bool(duration and re.search(
+        r"\b(?:unreleased|never release|do(?:n't| not) release|not released)\b", question, re.I,
+    ))
+    topic = set(question_terms(question)) - {"long", "link", "click", "page", "website"}
+    if unreleased:
+        topic = (topic - {"never", "release", "released"}) | {"unreleased"}
+        if "jobs" in topic:
+            topic = (topic - {"jobs"}) | {"job"}
     unit = re.compile(r"\b\d+(?:\.\d+)?\s*(?:seconds?|minutes?|hours?|days?|weeks?)\b", re.I)
     action = re.compile(r"\b(?:click|select|choose|tap|follow)\b.{1,170}\blink\b", re.I)
     matches = []
     for filename, page, text in numbered_evidence(passages).values():
         for sentence in re.split(r"(?<=[.!?])\s+(?=[A-Z“])", text):
-            shared = topic.intersection(question_terms(sentence))
+            source_terms = set(question_terms(sentence))
+            if unreleased:
+                if "unreleased" not in source_terms:
+                    continue
+                if "jobs" in source_terms:
+                    source_terms = (source_terms - {"jobs"}) | {"job"}
+            shared = topic & source_terms
             if len(shared) < 3:
                 continue
             if duration and not re.search(r"\b(?:remain|stay|kept|retain|expir|purg|delet|remov|valid)\w*", sentence, re.I):

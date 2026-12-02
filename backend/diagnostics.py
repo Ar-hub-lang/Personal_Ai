@@ -5,9 +5,12 @@ import os
 import platform
 import re
 import shutil
+import socket
 import sqlite3
+import stat
 import subprocess
 import sys
+import time
 from contextlib import closing
 from dataclasses import dataclass
 from importlib import metadata
@@ -169,12 +172,48 @@ def listeners(port: int) -> list[str]:
     return [f"{name} (PID {pid})" for pid, name in list(processes.items())[:8]]
 
 
+def available_loopback_port(excluded: set[int]) -> int | None:
+    for candidate in (8001, 8002, 8080, 8081, 8888, 9000):
+        if candidate in excluded:
+            continue
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+                listener.bind(("127.0.0.1", candidate))
+            return candidate
+        except OSError:
+            continue
+    return None
+
+
+def expected_listener(port: int, api_port: int, owners: list[str]) -> str | None:
+    if not owners:
+        return None
+    if port == api_port:
+        pids = {int(match[1]) for owner in owners if (match := re.search(r"\(PID (\d+)\)$", owner))}
+        if os.getpid() in pids and len(pids) == len(owners) and pids <= {os.getpid(), os.getppid()}:
+            return "IT Support"
+    if port == OLLAMA_PORT and all(re.fullmatch(r"ollama(?:\.exe)? \(PID \d+\)", owner, re.I)
+                                   for owner in owners):
+        return "Ollama"
+    return None
+
+
 def ports(port: int | None) -> Finding:
-    targets = [port] if port is not None else sorted({local_port("PERSONAL_AI_API_PORT", 8000), OLLAMA_PORT})
+    api_port = local_port("PERSONAL_AI_API_PORT", 8000)
+    targets = [port] if port is not None else sorted({api_port, OLLAMA_PORT})
     owners = windows_diagnostics.listeners(targets) if platform.system() == "Windows" else {
         target: listeners(target) for target in targets
     }
     details = {f"TCP {target}": ", ".join(owners[target]) or "No visible listener" for target in targets}
+    if port is not None and owners[port]:
+        expected = expected_listener(port, api_port, owners[port])
+        if expected:
+            details["Expected listener"] = expected
+            return Finding(f"{expected} is expected to listen on TCP {port}.", details)
+        candidate = available_loopback_port({api_port, OLLAMA_PORT, port})
+        if candidate is not None:
+            details["Suggested IPv4 loopback port"] = candidate
+        return Finding(f"TCP {port} has a visible listener. If another app needs that port, use a different one.", details)
     return Finding("Checked TCP listeners and their process owners.", details)
 
 
@@ -255,6 +294,7 @@ def python_environment() -> Finding:
                        details, "ok" if in_venv else "attention")
     missing = []
     conflicts = []
+    comparisons = {}
     checked = skipped = 0
     for line in requirements.read_text(encoding="utf-8-sig").splitlines():
         declaration = re.split(r"\s+#", line, maxsplit=1)[0].strip()
@@ -272,14 +312,21 @@ def python_environment() -> Finding:
             continue
 
         checked += 1
+        installed = "Missing"
+        mismatch = True
         try:
             installed = metadata.version(requirement.name)
-            if not requirement.specifier.contains(installed, prereleases=True):
+            mismatch = not requirement.specifier.contains(installed, prereleases=True)
+            if mismatch:
                 conflicts.append(requirement.name)
         except metadata.PackageNotFoundError:
             missing.append(requirement.name)
         except InvalidVersion:
             conflicts.append(requirement.name)
+        if mismatch and len(comparisons) < 16:
+            name = requirement.name[:100]
+            comparisons[f"Required · {name}"] = str(requirement.specifier)[:120] or "Any version"
+            comparisons[f"Installed · {name}"] = installed[:120]
     details.update({
         "Direct requirements checked": checked,
         "Missing packages": len(missing), "Packages outside required versions": len(conflicts),
@@ -289,6 +336,7 @@ def python_environment() -> Finding:
         details["Example missing packages"] = ", ".join(missing[:4])
     if conflicts:
         details["Example version mismatches"] = ", ".join(conflicts[:4])
+    details.update(comparisons)
     return Finding("Compared the serving Python environment with its direct requirements.",
                    details, "attention" if missing or conflicts or skipped or not in_venv else "ok")
 
@@ -352,17 +400,41 @@ def node_metadata(path: Path) -> dict:
 
 def database() -> Finding:
     index = documents.DATABASE_PATH.resolve()
-    if not index.is_file():
-        return Finding("The IT Support SQLite index has not been created.", status="unavailable")
+    details = {"SQLite version": sqlite3.sqlite_version}
+    try:
+        if not stat.S_ISREG(index.stat().st_mode):
+            return Finding("The configured SQLite index is not a regular file.", {**details, "Index status": "Unreadable"}, "unavailable")
+    except FileNotFoundError:
+        return Finding("The IT Support SQLite index has not been created.", {**details, "Index status": "Missing"}, "unavailable")
+    except OSError:
+        return Finding("The configured SQLite index could not be accessed.", {**details, "Index status": "Unreadable"}, "unavailable")
+    deadline = time.monotonic() + 3
+
+    def timed_out():
+        return time.monotonic() >= deadline
+
     try:
         with closing(sqlite3.connect(f"{index.as_uri()}?mode=ro", uri=True, timeout=1)) as db:
             db.execute("PRAGMA query_only = ON")
-            schema_objects = db.execute("SELECT count(*) FROM sqlite_schema").fetchone()[0]
+            db.set_progress_handler(timed_out, 1000)
+            details["Schema objects"] = db.execute("SELECT count(*) FROM sqlite_schema").fetchone()[0]
+            integrity = db.execute("PRAGMA quick_check(1)").fetchone()
     except sqlite3.Error as error:
-        raise CheckUnavailable("The IT Support SQLite index could not be read.") from error
-    return Finding("Opened the IT Support SQLite index in read-only mode and queried its schema.", {
-        "SQLite version": sqlite3.sqlite_version, "Schema objects": schema_objects,
-    })
+        code = (getattr(error, "sqlite_errorcode", 0) or 0) & 0xFF
+        if code in {sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB}:
+            return Finding("SQLite reported damage in the active knowledge index.",
+                           {**details, "Index status": "Damaged", "Quick integrity check": "Failed"}, "attention")
+        if code == sqlite3.SQLITE_INTERRUPT:
+            return Finding("The SQLite integrity check timed out.", {**details, "Index status": "Check timed out"}, "unavailable")
+        if code in {sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED}:
+            return Finding("SQLite is busy. Try again after the current operation finishes.",
+                           {**details, "Index status": "Busy"}, "attention")
+        return Finding("The IT Support SQLite index could not be read.", {**details, "Index status": "Unreadable"}, "unavailable")
+    if integrity != ("ok",):
+        return Finding("The active SQLite knowledge index failed its read-only integrity check.",
+                       {**details, "Index status": "Damaged", "Quick integrity check": "Failed"}, "attention")
+    return Finding("The active SQLite knowledge index opened and passed its read-only integrity check.",
+                   {**details, "Index status": "Readable", "Quick integrity check": "Passed"})
 
 
 def docker() -> Finding:

@@ -6,6 +6,7 @@ import os
 import re
 import sqlite3
 import subprocess
+import sys
 from contextlib import AsyncExitStack, asynccontextmanager, suppress
 from contextvars import ContextVar
 from datetime import date
@@ -20,7 +21,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, StrictInt, StringConstraints
 
-from backend import diagnostics, finder_repair, macos_repair_demo, network_repair, port_repair, python_dependency_repair, repairs, resolution, sample_repairs
+from backend import developer_setup, diagnostics, finder_repair, macos_repair_demo, network_repair, port_repair, python_dependency_repair, repairs, resolution, sample_repairs
 from backend.diagnostic_explanations import (
     DiagnosticAdvice, DiagnosticExplanation, INSTRUCTIONS as DIAGNOSTIC_INSTRUCTIONS,
     NEXT_CHECKS, SNAPSHOT_LIMIT, explain_prompt, is_complete_sentence, measured_interpretation, read_finding,
@@ -168,6 +169,20 @@ app.include_router(network_repair.router)
 app.include_router(port_repair.router)
 app.include_router(python_dependency_repair.router)
 app.include_router(sample_repairs.router)
+app.include_router(developer_setup.router)
+
+
+@app.post("/settings/open-macos", tags=["repairs"])
+def open_macos_settings(request: Request, response: Response) -> dict:
+    repairs.require_browser_approval(request)
+    if sys.platform != "darwin":
+        raise HTTPException(409, "System Settings is available on macOS.")
+    try:
+        subprocess.run(["/usr/bin/open", "-a", "System Settings"], check=True, capture_output=True, timeout=5)
+    except (OSError, subprocess.SubprocessError) as error:
+        raise HTTPException(503, "macOS System Settings could not be opened.") from error
+    response.headers["Cache-Control"] = "no-store"
+    return {"opened": True}
 frontend = Path(__file__).resolve().parents[1] / "frontend"
 app.mount("/assets", StaticFiles(directory=frontend), name="assets")
 

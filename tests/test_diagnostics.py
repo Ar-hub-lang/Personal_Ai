@@ -61,8 +61,20 @@ def test_ports_report_named_process_owners(monkeypatch):
         return "p305\ncOllama\np305\ncOllama\np407\ncpython"
 
     monkeypatch.setattr(diagnostics, "command", command)
+    monkeypatch.setattr(diagnostics, "available_loopback_port", lambda _: 8081)
     data = make_request("POST", "/diagnostics/run", json={"check": "ports", "port": 9001}).json()
-    assert data["finding"]["details"] == {"TCP 9001": "Ollama (PID 305), python (PID 407)"}
+    assert data["finding"]["details"] == {
+        "TCP 9001": "Ollama (PID 305), python (PID 407)", "Suggested IPv4 loopback port": 8081,
+    }
+
+
+def test_configured_api_port_recognizes_its_own_listener(monkeypatch):
+    monkeypatch.setenv("PERSONAL_AI_API_PORT", "8000")
+    monkeypatch.setattr(diagnostics.platform, "system", lambda: "Darwin")
+    monkeypatch.setattr(diagnostics, "listeners", lambda _: [f"python (PID {diagnostics.os.getpid()})"])
+    reading = make_request("POST", "/diagnostics/run", json={"check": "ports", "port": 8000}).json()["finding"]
+    assert reading["details"]["Expected listener"] == "IT Support"
+    assert "Suggested IPv4 loopback port" not in reading["details"]
 
 
 def test_log_counts_exclude_messages(monkeypatch):
@@ -82,7 +94,9 @@ def test_database_handles_missing_and_open_indexes_without_writing(monkeypatch, 
     path = tmp_path / "name with spaces.sqlite3"
     monkeypatch.setattr(documents, "DATABASE_PATH", path)
     body = {"check": "database"}
-    assert make_request("POST", "/diagnostics/run", json=body).json()["finding"]["status"] == "unavailable"
+    missing = make_request("POST", "/diagnostics/run", json=body).json()["finding"]
+    assert missing["status"] == "unavailable"
+    assert missing["details"]["Index status"] == "Missing"
     assert not path.exists()
     with closing(sqlite3.connect(path)) as db, db:
         db.execute("CREATE TABLE fixture (value TEXT)")
@@ -90,9 +104,23 @@ def test_database_handles_missing_and_open_indexes_without_writing(monkeypatch, 
     before = path.read_bytes()
     response = make_request("POST", "/diagnostics/run", json=body)
     assert response.json()["finding"]["details"]["Schema objects"] == 1
+    assert response.json()["finding"]["details"]["Quick integrity check"] == "Passed"
+    assert response.json()["finding"]["details"]["Index status"] == "Readable"
     assert "private fixture" not in response.text
     assert path.read_bytes() == before
 
+
+def test_database_reports_a_corrupt_index_without_changing_it(monkeypatch, tmp_path):
+    monkeypatch.setattr(diagnostics.platform, "system", lambda: "Darwin")
+    path = tmp_path / "damaged.sqlite3"
+    content = b"not a sqlite index" * 256
+    path.write_bytes(content)
+    monkeypatch.setattr(documents, "DATABASE_PATH", path)
+    result = make_request("POST", "/diagnostics/run", json={"check": "database"}).raise_for_status().json()["finding"]
+    assert result["status"] == "attention"
+    assert result["details"]["Quick integrity check"] == "Failed"
+    assert result["details"]["Index status"] == "Damaged"
+    assert path.read_bytes() == content
 
 def test_git_reports_worktree_lock_and_local_author_without_changing_them(monkeypatch, tmp_path):
     git = shutil.which("git")
@@ -155,6 +183,9 @@ def test_python_reports_missing_and_conflicting_direct_requirements(monkeypatch,
     assert result["details"]["Packages outside required versions"] == 1
     assert result["details"]["Example version mismatches"] == "wrong-version"
     assert result["details"]["Requirements not checked"] == 1
+    assert result["details"]["Required · wrong-version"] == "==2.0"
+    assert result["details"]["Installed · wrong-version"] == "1.0"
+    assert result["details"]["Installed · absent-package"] == "Missing"
 
 
 def test_timeout_omits_command_and_releases_check_slot(monkeypatch):

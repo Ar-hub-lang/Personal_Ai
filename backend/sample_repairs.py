@@ -229,14 +229,14 @@ managers = {kind: SampleRepair(kind, repairs.PROJECT / ".repair-state") for kind
 def coverage(request: Request, response: Response) -> dict:
     diagnostics.require_local(request)
     response.headers["Cache-Control"] = "no-store"
-    available = {}
+    live = {"ports": "ports-live-check", "python": "python-live-check", "database": "database-live-check"}
+    settings = {}
     if platform.system() == "Darwin":
-        available = {"ports": "port-repair", "python": "python-dependency-repair", "database": "sqlite-repair"}
-        if managers["dns"].supported():
-            available["dns"] = "dns-repair"
+        settings["dns"] = "network-dns-repair"
     return {"fields": [
-        {"id": key, "label": check.label, "repair": available.get(key),
-         "level": "test" if key in available else "diagnostic" if key in {"hardware", "logs"} else "guided"}
+        {"id": key, "label": check.label, "repair": (live | settings).get(key),
+         "level": "live" if key in live else "setting" if key in settings else
+         "diagnostic" if key in {"hardware", "logs"} else "guided"}
         for key, check in diagnostics.CHECKS.items()
     ]}
 

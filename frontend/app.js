@@ -33,6 +33,9 @@ const resolutionPort = document.querySelector("#resolution-port");
 const resolutionOpenDiagnostics = document.querySelector("#resolution-open-diagnostics");
 const resolutionDifferences = document.querySelector("#resolution-differences");
 const resolutionProbe = document.querySelector("#resolution-probe");
+const resolutionSiteIssue = document.querySelector("#resolution-site-issue");
+const resolutionAffectedSite = document.querySelector("#resolution-affected-site");
+const resolutionSiteResult = document.querySelector("#resolution-site-result");
 const runResolution = document.querySelector("#run-resolution");
 const verifyResolution = document.querySelector("#verify-resolution");
 const resolutionStatus = document.querySelector("#resolution-status");
@@ -171,13 +174,7 @@ function selectResolutionView(view) {
   resolutionGuided.hidden = showRepairs;
   resolutionRepairs.hidden = !showRepairs;
   if (openingRepairs) {
-    void loadRepairCoverage();
-    void checkSampleRepairs();
-    void checkPortRepair();
-    void checkPythonDependencyRepair();
-    void checkRepairAvailability();
-    void checkMacDemoStatus();
-    void checkFinderRepair();
+    void loadDeveloperSetup();
   }
 }
 
@@ -187,6 +184,27 @@ resolutionGuidedMode.addEventListener("click", () => {
 });
 resolutionRepairsMode.addEventListener("click", () => selectResolutionView("repairs"));
 resolutionGuideRetry.addEventListener("click", () => void loadResolutionWorkflows());
+
+document.querySelector("#additional-repairs").addEventListener("toggle", (event) => {
+  if (!event.currentTarget.open) return;
+  void loadRepairCoverage();
+  void checkRepairAvailability();
+  void checkFinderRepair();
+});
+
+function openHttpsProxyRepair() {
+  selectMode("resolution");
+  selectResolutionView("repairs");
+  document.querySelector("#additional-repairs").open = true;
+  const card = document.querySelector("#network-https-proxy-repair");
+  const button = card.querySelector('[data-action="check"]');
+  card.scrollIntoView({ block: "start" });
+  button.focus({ preventScroll: true });
+  button.click();
+}
+
+document.querySelector("#open-proxy-repair").addEventListener("click", openHttpsProxyRepair);
+document.querySelector("#resolution-proxy-shortcut").addEventListener("click", openHttpsProxyRepair);
 
 let diagnosticCatalogRequest;
 
@@ -199,7 +217,7 @@ async function loadDiagnosticChecks() {
       const response = await fetch("/diagnostics", { cache: "no-store" });
       if (!response.ok) throw new Error("Diagnostic checks could not be loaded.");
       const { checks } = await response.json();
-      for (const { id, label } of checks) {
+      for (const { id, label } of [...checks, { id: "https-proxy", label: "Wi-Fi HTTPS proxy" }]) {
         const option = document.createElement("option");
         option.value = id;
         option.textContent = label;
@@ -242,6 +260,7 @@ function clearDiagnosticResult() {
   measuredDiagnostic = null;
   explainDiagnostic.disabled = true;
   resolveDiagnostic.hidden = true;
+  document.querySelector("#open-proxy-repair").hidden = true;
 }
 
 explainDiagnostic.addEventListener("click", async () => {
@@ -272,12 +291,16 @@ explainDiagnostic.addEventListener("click", async () => {
 function updateDiagnosticSelection() {
   const check = diagnosticPicker.value;
   diagnosticPortField.hidden = check !== "ports";
-  diagnosticInternetField.hidden = check !== "connectivity";
+  diagnosticInternetField.hidden = !["connectivity", "https-proxy"].includes(check);
+  document.querySelector("#diagnostic-probe-label").textContent = check === "https-proxy"
+    ? "Test example.com through the manual HTTPS proxy"
+    : "Test DNS lookup and HTTPS at example.com";
   const hint = document.querySelector("#diagnostic-scope-hint");
-  hint.hidden = !["connectivity", "network", "dns"].includes(check);
+  hint.hidden = !["connectivity", "network", "dns", "https-proxy"].includes(check);
   hint.textContent = check === "connectivity"
     ? "Run the check, then expand Show local IP, MAC, gateway, and DNS addresses."
-    : "For local IP, MAC, gateway, and DNS server addresses, choose Wi-Fi & Internet.";
+    : check === "https-proxy" ? "Checks the manual HTTPS proxy on the current Mac Wi-Fi service. Compare it with the saved baseline."
+      : "For local IP, MAC, gateway, and DNS server addresses, choose Wi-Fi & Internet.";
   diagnosticProbe.checked = false;
   clearDiagnosticResult();
   setStatus(diagnosticStatus, "");
@@ -290,13 +313,60 @@ diagnosticForm.addEventListener("submit", (event) => {
   void runDiagnosticCheck();
 });
 
+function checkPresentation(check, status, details, port, stage = details["Check stage"]) {
+  if (check === "database" && status !== "ok" && details["Index status"]) {
+    return { label: details["Index status"], state: status, needsGuidance: true };
+  }
+  if (status === "attention") return { label: "Needs attention", state: status, needsGuidance: true };
+  if (status === "unavailable") return { label: "Unavailable", state: status, needsGuidance: true };
+  if (check === "https-proxy") {
+    if (details["Manual HTTPS proxy"] === "Off") return { label: "Proxy off", state: "complete", needsGuidance: false };
+    if (details["HTTPS through proxy"] !== "Passed") return { label: "Setting checked", state: "complete", needsGuidance: false };
+  }
+  const listener = check === "ports" && port ? details[`TCP ${port}`] : null;
+  if (listener && details["Expected listener"]) {
+    return { label: "Expected listener", state: "ok", needsGuidance: false };
+  }
+  if (listener && listener !== "No visible listener") {
+    return { label: "Port in use", state: "attention", needsGuidance: true };
+  }
+  if (["hardware", "processes", "logs"].includes(check) || (check === "ports" && !listener)) {
+    return { label: "Check complete", state: "complete", needsGuidance: false };
+  }
+  const label = check === "connectivity" && stage === "Local connection" ? "Healthy · local connection" : "Healthy";
+  return { label, state: "ok", needsGuidance: false };
+}
+
+async function diagnoseHttpsProxy(probe) {
+  const response = await fetch("/repairs/network/https-proxy/status", { cache: "no-store" });
+  const setting = await response.json();
+  if (!response.ok) throw new Error(setting.detail || "The manual HTTPS proxy setting could not be read.");
+  const details = {
+    "Wi-Fi service": setting.target,
+    "Manual HTTPS proxy": setting.value,
+    "Saved baseline": setting.baseline ?? "None for this service",
+  };
+  let summary = setting.can_repair ? "The current setting differs from the saved baseline." :
+    setting.baseline ? "The current setting matches the saved baseline." : "No baseline is saved for this service.";
+  let status = setting.can_repair ? "attention" : "ok";
+  details["HTTPS through proxy"] = setting.proxy_on ? "Not requested" : "Skipped · manual proxy off";
+  if (probe && setting.proxy_on) {
+    const { reachable, hostname } = await sendRequest("/repairs/network/https-proxy/probe", "application/json", "{}");
+    details["HTTPS through proxy"] = reachable ? "Passed" : "Failed";
+    summary += reachable ? ` ${hostname} responded through the manual proxy.` :
+      ` The manual proxy did not open ${hostname}.`;
+    if (!reachable) status = "attention";
+  }
+  return { label: "Wi-Fi HTTPS proxy", finding: { details, status, summary } };
+}
+
 async function runDiagnosticCheck() {
   if (runDiagnostic.disabled) return;
   const request = { check: diagnosticPicker.value };
   if (request.check === "ports" && diagnosticPort.value !== "") {
     request.port = diagnosticPort.valueAsNumber;
   }
-  if (request.check === "connectivity" && diagnosticProbe.checked) {
+  if (["connectivity", "https-proxy"].includes(request.check) && diagnosticProbe.checked) {
     request.probe_internet = true;
   }
   diagnosticProbe.checked = false;
@@ -307,13 +377,16 @@ async function runDiagnosticCheck() {
   clearDiagnosticResult();
   setStatus(diagnosticStatus, "Running check…");
   try {
-    const { label, finding, snapshot, local_details: localDetails } = await sendRequest(
+    const { label, finding, snapshot, local_details: localDetails } = request.check === "https-proxy"
+      ? await diagnoseHttpsProxy(request.probe_internet)
+      : await sendRequest(
       "/diagnostics/run", "application/json", JSON.stringify(request),
     );
     const state = document.querySelector("#diagnostic-finding-state");
     document.querySelector("#diagnostic-result-title").textContent = label;
-    state.dataset.state = finding.status;
-    state.textContent = { ok: "Check complete", attention: "Needs attention", unavailable: "Unavailable" }[finding.status];
+    const presentation = checkPresentation(request.check, finding.status, finding.details, request.port);
+    state.dataset.state = presentation.state;
+    state.textContent = presentation.label;
     document.querySelector("#diagnostic-summary").textContent = finding.summary;
     const measured = document.querySelector("#diagnostic-measured-at");
     const now = new Date();
@@ -329,7 +402,8 @@ async function runDiagnosticCheck() {
     diagnosticSnapshot = snapshot;
     measuredDiagnostic = request;
     explainDiagnostic.disabled = !snapshot;
-    resolveDiagnostic.hidden = !snapshot;
+    resolveDiagnostic.hidden = !snapshot || !presentation.needsGuidance;
+    document.querySelector("#open-proxy-repair").hidden = request.check !== "https-proxy";
     diagnosticResult.hidden = false;
     recordDiagnosticHistory(label, finding.status, measured.dateTime);
     setStatus(diagnosticStatus, "");
@@ -344,7 +418,7 @@ async function runDiagnosticCheck() {
 }
 
 resolveDiagnostic.addEventListener("click", async () => {
-  if (!diagnosticSnapshot || resolutionBusy) return;
+  if (!diagnosticSnapshot || resolveDiagnostic.hidden || resolutionBusy) return;
   const snapshot = diagnosticSnapshot;
   const { check, port } = measuredDiagnostic;
   selectMode("resolution");
@@ -428,6 +502,8 @@ function selectResolutionSuggestion(choice) {
   hideResolutionClarification();
   clearResolution();
   updateResolutionFields();
+  resolutionSiteIssue.checked = choice.site_issue === true;
+  updateAffectedSiteFields();
   if (choice.symptom) resolutionSymptom.value = choice.symptom;
   setResolutionBusy(false);
   setStatus(resolutionStatus, `Selected ${choice.label}. ${runResolution.disabled ? "Choose a symptom to continue." : "Run the check or get the troubleshooting steps below."}`);
@@ -492,6 +568,13 @@ async function loadResolutionWorkflows() {
   }
 }
 
+function updateAffectedSiteFields() {
+  document.querySelector("#resolution-hostname-field").hidden = !resolutionSiteIssue.checked;
+  resolutionAffectedSite.disabled = resolutionBusy || !resolutionSiteIssue.checked;
+}
+
+resolutionSiteIssue.addEventListener("change", updateAffectedSiteFields);
+
 function updateResolutionFields() {
   const check = selectedMeasurement();
   const probe = check === "connectivity" || check === "dns";
@@ -499,6 +582,7 @@ function updateResolutionFields() {
   document.querySelector("#resolution-probe-label").textContent = check === "dns"
     ? "Look up example.com" : "Test DNS and HTTPS at example.com";
   document.querySelector("#resolution-port-field").hidden = check !== "ports";
+  document.querySelector("#resolution-affected-site-fields").hidden = check !== "connectivity";
   document.querySelector("#resolution-symptom-field").hidden = Boolean(check);
   resolutionSymptom.replaceChildren();
   if (!check) {
@@ -517,6 +601,9 @@ function updateResolutionFields() {
   runResolution.textContent = check === "connectivity" ? "Run network check" :
     check ? "Run check" : "Get troubleshooting steps";
   verifyResolution.textContent = check === "connectivity" ? "Verify connection" : "Verify measurements";
+  resolutionSiteIssue.checked = false;
+  resolutionAffectedSite.value = "";
+  updateAffectedSiteFields();
   setResolutionBusy(false);
 }
 
@@ -529,6 +616,7 @@ function clearResolution() {
   resolutionVerification.hidden = true;
   resolutionManual.hidden = true;
   verifyResolution.hidden = true;
+  document.querySelector("#resolution-site-result-field").hidden = true;
 }
 
 resolutionWorkflow.addEventListener("change", () => {
@@ -560,6 +648,9 @@ function setResolutionBusy(busy) {
   resolutionWorkflow.disabled = busy;
   resolutionSymptom.disabled = busy || Boolean(check);
   resolutionProbe.disabled = busy || (check !== "connectivity" && check !== "dns");
+  resolutionSiteIssue.disabled = busy || check !== "connectivity";
+  resolutionSiteResult.disabled = busy || check !== "connectivity";
+  updateAffectedSiteFields();
   resolutionPort.disabled = busy || check !== "ports";
   resolutionWorked.disabled = busy;
   resolutionStillFailing.disabled = busy;
@@ -572,11 +663,14 @@ function setResolutionBusy(busy) {
 }
 
 function renderResolution(result, issue) {
-  const { assessment, steps, escalation } = result;
+  const { assessment, escalation } = result;
+  const presentation = issue ? null :
+    checkPresentation(result.check, assessment.status, assessment.evidence, result.port, assessment.stage);
+  const steps = presentation && !presentation.needsGuidance ? [] : result.steps;
   document.querySelector("#resolution-stage").textContent = assessment.stage;
   const state = document.querySelector("#resolution-state");
-  state.textContent = assessment.confidence;
-  state.dataset.state = assessment.status;
+  state.textContent = presentation?.label ?? assessment.confidence;
+  state.dataset.state = presentation?.state ?? assessment.status;
   document.querySelector("#resolution-summary").textContent = assessment.summary;
   const cause = document.querySelector("#resolution-cause");
   cause.hidden = !assessment.possible_cause;
@@ -605,7 +699,7 @@ function renderResolution(result, issue) {
     return item;
   }));
   document.querySelector("#resolution-steps-title").textContent =
-    assessment.status === "attention" ? "Steps to try" : "Next steps";
+    state.dataset.state === "attention" ? "Steps to try" : "Next steps";
   document.querySelector("#resolution-steps-section").hidden = !steps.length;
   const escalationText = document.querySelector("#resolution-escalation");
   escalationText.hidden = Boolean(issue) || !escalation;
@@ -617,6 +711,8 @@ function renderResolution(result, issue) {
   showResolutionExperience(result.experience);
   document.querySelector("#resolution-manual-instruction").textContent = result.verification || "";
   verifyResolution.hidden = !resolutionSnapshot;
+  document.querySelector("#resolution-site-result-field").hidden = !result.site_issue;
+  resolutionSiteResult.value = "";
   renderResolutionFollowUp(result.follow_up);
   resolutionResult.hidden = false;
 }
@@ -702,6 +798,11 @@ async function requestResolution(snapshot, observation) {
   }
   const body = snapshot ? { snapshot } : issue ? { ...issue, observation } :
     { check, probe_internet: resolutionProbe.checked };
+  if (!snapshot && check === "connectivity" && resolutionSiteIssue.checked) {
+    body.site_issue = true;
+    const site = resolutionAffectedSite.value.trim();
+    if (site) body.affected_site = site;
+  }
   if (!snapshot && check === "ports" && resolutionPort.value !== "") body.port = resolutionPort.valueAsNumber;
   if (observation) resolutionVerification.hidden = true;
   else clearResolution();
@@ -778,6 +879,9 @@ verifyResolution.addEventListener("click", async () => {
     return;
   }
   const body = { snapshot: resolutionSnapshot, probe_internet: resolutionProbe.checked };
+  if (!document.querySelector("#resolution-site-result-field").hidden && resolutionSiteResult.value) {
+    body.site_opened = resolutionSiteResult.value === "opened";
+  }
   resolutionProbe.checked = false;
   setResolutionBusy(true);
   setStatus(resolutionStatus, "Collecting fresh measurements…");
@@ -785,6 +889,11 @@ verifyResolution.addEventListener("click", async () => {
   try {
     const result = await sendRequest("/resolution/verify", "application/json", JSON.stringify(body));
     renderResolution(result.latest, null);
+    if (result.state === "reported_resolved") {
+      resolutionSiteIssue.checked = false;
+      resolutionAffectedSite.value = "";
+      updateAffectedSiteFields();
+    }
     const title = document.querySelector("#resolution-verification-title");
     title.dataset.state = result.state;
     title.textContent = {
@@ -794,6 +903,7 @@ verifyResolution.addEventListener("click", async () => {
       inconclusive: "Verification incomplete",
       condition_cleared: "Previous condition cleared",
       checked_again: "Measurements repeated",
+      reported_resolved: "Reported resolved",
     }[result.state];
     document.querySelector("#resolution-verification-message").textContent = result.message;
     renderDiagnosticDetails(document.querySelector("#resolution-comparison"), {

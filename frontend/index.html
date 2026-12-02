@@ -5,15 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Personal AI</title>
   <link rel="stylesheet" href="/assets/styles.css?v=week8">
-  <script src="/assets/app.js?v=network-repair" defer></script>
+  <script src="/assets/app.js?v=developer-setup" defer></script>
   <script src="/assets/repairs.js?v=python-repair" defer></script>
-  <script src="/assets/macos-repair-demo.js?v=approval-preview" defer></script>
   <script src="/assets/finder-repair.js?v=stored-preference" defer></script>
-  <script src="/assets/port-repair.js?v=python-repair" defer></script>
-  <script src="/assets/python-dependency-repair.js" defer></script>
-  <script src="/assets/sample-repairs.js" defer></script>
-  <script src="/assets/repair-policy.js?v=network-risk" defer></script>
-  <script src="/assets/network-repairs.js?v=dns-details" defer></script>
+  <script src="/assets/repair-policy.js?v=live-actions" defer></script>
+  <script src="/assets/repair-checks.js?v=live-check-details" defer></script>
+  <script src="/assets/network-repairs.js?v=decision" defer></script>
+  <script src="/assets/developer-setup.js?v=decision" defer></script>
+  <script src="/assets/website-block.js" defer></script>
   <script src="/assets/workspace.js?v=week8-health" defer></script>
 </head>
 <body>
@@ -25,6 +24,7 @@
   </header>
 
   <main>
+    <p id="proxy-change-alert" class="status" role="status" hidden></p>
     <div class="toolbar">
     <nav class="modes" aria-label="Assistant mode">
       <button id="chat-mode" type="button" aria-pressed="true" aria-controls="chat">Chat</button>
@@ -198,7 +198,7 @@
         </label>
         <div id="diagnostic-internet-field" hidden>
           <label class="diagnostic-checkbox" for="diagnostic-probe">
-            <input id="diagnostic-probe" type="checkbox"> Test DNS lookup and HTTPS at example.com
+            <input id="diagnostic-probe" type="checkbox"> <span id="diagnostic-probe-label">Test DNS lookup and HTTPS at example.com</span>
           </label>
         </div>
         <button id="run-diagnostic" class="primary" type="submit" disabled>Run check</button>
@@ -224,6 +224,7 @@
         <div class="diagnostic-actions">
           <button id="explain-diagnostic" class="secondary" type="button" disabled>Explain with Qwen</button>
           <button id="resolve-diagnostic" class="primary" type="button" hidden>Troubleshoot</button>
+          <button id="open-proxy-repair" class="primary" type="button" hidden>Open Wi-Fi HTTPS proxy repair</button>
         </div>
         <div id="diagnostic-explanation" class="diagnostic-explanation" aria-live="polite" hidden>
           <h3>Qwen explanation</h3>
@@ -256,6 +257,7 @@
         <fieldset id="resolution-guide-picker" class="resolution-guide-picker">
           <legend>Guided issues</legend>
           <div id="resolution-guide-shortcuts" class="resolution-buttons"></div>
+          <button id="resolution-proxy-shortcut" class="secondary" type="button">Wi-Fi HTTPS proxy</button>
           <p id="resolution-guide-status" class="status" role="status"></p>
           <button id="resolution-guide-retry" class="secondary" type="button" hidden>Retry loading guides</button>
         </fieldset>
@@ -291,6 +293,22 @@
           <div id="resolution-probe-field">
             <label class="diagnostic-checkbox" for="resolution-probe">
               <input id="resolution-probe" type="checkbox"> <span id="resolution-probe-label">Test DNS and HTTPS at example.com</span>
+            </label>
+          </div>
+          <div id="resolution-affected-site-fields">
+            <label class="diagnostic-checkbox">
+              <input id="resolution-site-issue" type="checkbox"> One website or service still fails
+            </label>
+            <label id="resolution-hostname-field" hidden>Affected hostname (optional)
+              <input id="resolution-affected-site" type="text" maxlength="253"
+                     pattern="[A-Za-z0-9][A-Za-z0-9.\-]*" placeholder="example.org" autocomplete="off">
+            </label>
+            <label id="resolution-site-result-field" hidden>Result after retrying the affected site
+              <select id="resolution-site-result">
+                <option value="">Not checked</option>
+                <option value="failing">Still fails</option>
+                <option value="opened">Opens now</option>
+              </select>
             </label>
           </div>
           <div class="resolution-buttons">
@@ -380,17 +398,87 @@
           <p id="approval-overview-status" role="status">Select a repair to review what it changes before approving it.</p>
           <div id="approval-overview-actions" class="resolution-buttons"></div>
         </section>
+        <section class="repair-panel" aria-labelledby="repair-decision-title">
+          <h2 id="repair-decision-title">Wi-Fi &amp; DNS decision</h2>
+          <p>Check your connection and test DNS and direct HTTPS at example.com to find the next step.</p>
+          <div class="resolution-buttons">
+            <button id="repair-decision-check" class="primary" type="button">Check and recommend</button>
+            <button id="repair-decision-next" class="secondary" type="button" hidden></button>
+          </div>
+          <p id="repair-decision-status" class="status" role="status"></p>
+        </section>
         <nav class="repair-links" aria-label="Jump to a repair">
           <a href="#network-wifi-repair">Wi-Fi power</a>
           <a href="#network-dns-repair">Wi-Fi DNS settings</a>
-          <a href="#finder-extensions-repair">Finder file extensions</a>
-          <a href="#port-repair">TCP port</a>
-          <a href="#python-dependency-repair">Python dependency</a>
-          <a href="#sqlite-repair">SQLite backup</a>
-          <a href="#dns-repair">DNS test fixture</a>
-          <a href="#ollama-repair">Start Ollama</a>
-          <a href="#mac-repair-demo">macOS setting test</a>
+          <a href="#developer-setup">Developer setup</a>
         </nav>
+        <div id="network-repairs" class="repair-list"></div>
+        <section id="developer-setup" class="repair-panel" aria-labelledby="developer-setup-title">
+          <h2 id="developer-setup-title">Developer setup</h2>
+          <p>Choose a tool to check its installed version or prepare an install plan. Use Check and review to recheck or to check an exact Windows version.</p>
+          <form id="developer-setup-form" class="diagnostic-form">
+            <label>Tool and version channel
+              <select id="developer-setup-tool" required disabled></select>
+            </label>
+            <label id="developer-version-field" hidden>Exact WinGet version (optional)
+              <input id="developer-setup-version" type="text" maxlength="40" placeholder="3.12.10" autocomplete="off">
+            </label>
+            <button id="developer-setup-review" class="secondary" type="submit" disabled>Check and review</button>
+          </form>
+          <p id="developer-setup-status" class="status" role="status"></p>
+          <dl id="developer-install-result" class="measurement-list"></dl>
+          <section id="developer-install-preview" class="repair-approval" hidden>
+            <h3>Review developer tool installation</h3>
+            <dl id="developer-preview-details" class="measurement-list"></dl>
+            <div class="resolution-buttons">
+              <button id="developer-install-approve" class="primary" type="button">Approve and install</button>
+              <button id="developer-install-cancel" class="secondary" type="button">Cancel</button>
+            </div>
+          </section>
+        </section>
+        <details id="additional-repairs" class="repair-panel">
+          <summary>Other repairs and diagnostics</summary>
+          <div class="repair-list">
+          <nav class="repair-links" aria-label="Other local tools">
+            <a href="#network-https-proxy-repair">Wi-Fi HTTPS proxy</a>
+            <a href="#network-http-proxy-repair">Wi-Fi HTTP proxy</a>
+            <a href="#website-block-list">Website block list</a>
+            <a href="#finder-extensions-repair">Finder file extensions</a>
+            <a href="#ports-live-check">TCP port</a>
+            <a href="#python-live-check">Python dependencies</a>
+            <a href="#database-live-check">SQLite index</a>
+            <a href="#ollama-repair">Start Ollama</a>
+          </nav>
+        <section id="website-block-list" class="repair-panel" aria-labelledby="website-block-title">
+          <h2 id="website-block-title">Website block list</h2>
+          <p>Block an exact hostname in this Chrome profile after reviewing the rule.</p>
+          <form id="website-block-form" class="diagnostic-form">
+            <label for="website-block-host">Website hostname
+              <input id="website-block-host" type="text" placeholder="example.org" maxlength="512" required>
+            </label>
+            <button class="secondary" type="submit">Review rule</button>
+            <button id="website-block-refresh" class="secondary" type="button">Check Chrome rules</button>
+          </form>
+          <section id="website-block-preview" class="repair-approval" hidden>
+            <h3>Review website rule</h3>
+            <p id="website-block-description"></p>
+            <div class="resolution-buttons">
+              <button id="website-block-apply" class="primary" type="button">Approve rule</button>
+              <button id="website-block-cancel" class="secondary" type="button">Cancel</button>
+            </div>
+          </section>
+          <p id="website-block-status" class="status" role="status"></p>
+          <ul id="website-block-rules"></ul>
+          <details>
+            <summary>macOS Screen Time restrictions</summary>
+            <p>In System Settings, go to Screen Time and open the website restrictions. Add or remove the address there to manage the macOS rule.</p>
+            <div class="resolution-buttons">
+              <button id="website-block-open-settings" class="secondary" type="button">Open macOS System Settings</button>
+              <a href="https://support.apple.com/guide/mac-help/mchlbcf0dfe2/mac" target="_blank" rel="noopener noreferrer">Apple’s steps</a>
+            </div>
+            <p id="website-block-settings-status" class="status" role="status"></p>
+          </details>
+        </section>
         <details class="repair-panel repair-coverage">
           <summary id="repair-coverage-summary">Repair coverage</summary>
           <p id="repair-coverage-feedback" role="status" class="status"></p>
@@ -414,7 +502,7 @@
           <p id="repair-audit-status" class="status" role="status"></p>
           <ul id="repair-audit-list"></ul>
         </details>
-        <div id="network-repairs" class="repair-list"></div>
+        <div id="additional-network-repairs" class="repair-list"></div>
         <template id="network-repair-template">
           <section class="repair-panel">
             <div class="repair-heading"><h2></h2><span class="repair-indicator">Check needed</span></div>
@@ -424,8 +512,11 @@
             <div class="resolution-buttons">
               <button data-action="check" class="secondary" type="button">Check setting</button>
               <button data-action="lookup" class="secondary" type="button" hidden>Test DNS lookup at example.com</button>
+              <button data-action="save" class="secondary" type="button" hidden>Save current as baseline</button>
+              <button data-action="probe" class="secondary" type="button" hidden>Test HTTPS through proxy</button>
               <button data-action="review" class="primary" type="button" hidden>Review change</button>
               <button data-action="undo" class="secondary" type="button" hidden>Review undo</button>
+              <button data-action="verify-site" class="secondary" type="button" hidden>Verify affected site</button>
             </div>
             <section class="repair-approval" hidden>
               <h3></h3>
@@ -468,92 +559,28 @@
           </details>
         </section>
 
-        <section id="port-repair" class="repair-panel" aria-labelledby="port-repair-title">
-          <div class="repair-heading">
-            <h2 id="port-repair-title">TCP port conflict</h2>
-            <span id="port-repair-indicator" class="repair-indicator">Checking…</span>
-          </div>
-          <p id="port-repair-state" class="repair-state"></p>
-          <ol id="port-repair-flow" class="repair-flow" aria-label="TCP repair progress" hidden>
-            <li id="port-flow-cause"><h3>Conflict</h3><p></p></li>
-            <li id="port-flow-action"><h3>Repair action</h3><p></p></li>
-            <li id="port-flow-result"><h3>Verification</h3><p></p></li>
-          </ol>
-          <div class="resolution-buttons">
-            <button id="port-repair-seed" class="primary" type="button" hidden>Create test conflict</button>
-            <button id="port-repair-preview" class="primary" type="button" hidden>Repair automatically</button>
-            <button id="port-repair-undo" class="secondary" type="button" hidden>Undo repair</button>
-            <button id="port-repair-check" class="secondary" type="button" hidden>Check port</button>
-            <button id="port-repair-reset" class="secondary" type="button" hidden>Clean up test</button>
-          </div>
-          <section id="port-repair-approval" class="repair-approval" aria-labelledby="port-repair-approval-title" hidden>
-            <h3 id="port-repair-approval-title">Approve releasing the port</h3>
-            <p>Approve stopping the app-owned listener shown above. Undo starts it again on the same port if the port is free.</p>
-            <div class="resolution-buttons">
-              <button id="port-repair-approve" class="primary" type="button">Approve and free port</button>
-              <button id="port-repair-cancel" class="secondary" type="button">Cancel</button>
-            </div>
-          </section>
-          <p id="port-repair-feedback" class="status" role="status"></p>
-        </section>
-
-        <section id="python-dependency-repair" class="repair-panel" aria-labelledby="python-dependency-title">
-          <div class="repair-heading">
-            <h2 id="python-dependency-title">Missing Python dependency</h2>
-            <span id="python-dependency-indicator" class="repair-indicator">Checking…</span>
-          </div>
-          <p id="python-dependency-state" class="repair-state"></p>
-          <ol id="python-dependency-flow" class="repair-flow" aria-label="Python dependency repair progress" hidden>
-            <li id="python-dependency-cause"><h3>Dependency</h3><p></p></li>
-            <li id="python-dependency-action"><h3>Repair action</h3><p></p></li>
-            <li id="python-dependency-result"><h3>Verification</h3><p></p></li>
-          </ol>
-          <div class="resolution-buttons">
-            <button id="python-dependency-seed" class="primary" type="button" hidden>Create test environment</button>
-            <button id="python-dependency-preview" class="primary" type="button" hidden>Repair automatically</button>
-            <button id="python-dependency-undo" class="secondary" type="button" hidden>Undo repair</button>
-            <button id="python-dependency-reset" class="secondary" type="button" hidden>Clean up test</button>
-          </div>
-          <section id="python-dependency-approval" class="repair-approval"
-                   aria-labelledby="python-dependency-approval-title" hidden>
-            <h3 id="python-dependency-approval-title">Approve the offline test install</h3>
-            <p>The app will install its sample package in a separate test environment. Undo switches back to the original test environment.</p>
-            <div class="resolution-buttons">
-              <button id="python-dependency-approve" class="primary" type="button">Approve and install</button>
-              <button id="python-dependency-cancel" class="secondary" type="button">Cancel</button>
-            </div>
-          </section>
-          <p id="python-dependency-feedback" class="status" role="status"></p>
-        </section>
-
-        <div id="sample-repairs" class="repair-list"></div>
-        <template id="sample-repair-template">
+        <div id="repair-live-checks" class="repair-list"></div>
+        <template id="repair-live-check-template">
           <section class="repair-panel">
-            <div class="repair-heading">
-              <h2></h2>
-              <span class="repair-indicator">Checking…</span>
-            </div>
-            <p class="repair-state"></p>
-            <ol class="repair-flow" aria-label="Repair progress" hidden>
-              <li data-stage="fault"><h3>Fault</h3><p></p></li>
-              <li data-stage="action"><h3>Repair action</h3><p></p></li>
-              <li data-stage="verification"><h3>Verification</h3><p></p></li>
-            </ol>
-            <div class="resolution-buttons">
-              <button data-action="seed" class="primary" type="button" hidden>Create test fault</button>
-              <button data-action="preview" class="primary" type="button" hidden>Repair automatically</button>
-              <button data-action="undo" class="secondary" type="button" hidden>Undo repair</button>
-              <button data-action="reset" class="secondary" type="button" hidden>Clean up test</button>
-            </div>
-            <section class="repair-approval" hidden>
-              <h3>Approve this test repair</h3>
-              <p></p>
-              <div class="resolution-buttons">
-                <button data-action="approve" class="primary" type="button">Approve and repair</button>
-                <button data-action="cancel" class="secondary" type="button">Cancel</button>
-              </div>
-            </section>
+            <div class="repair-heading"><h2></h2><span class="repair-indicator">Check needed</span></div>
+            <p class="live-check-description"></p>
+            <form class="diagnostic-form">
+              <label class="live-check-port-field" hidden>TCP port
+                <input class="live-check-port" type="number" min="1" max="65535" step="1" placeholder="8080">
+              </label>
+              <button class="secondary" type="submit">Check current system</button>
+              <button class="live-check-alternative secondary" type="button" hidden></button>
+              <button class="live-check-guidance primary" type="button" hidden>Open troubleshooting</button>
+            </form>
             <p class="status" role="status"></p>
+            <dl class="measurement-list"></dl>
+            <div class="live-check-versions measurement-table" hidden>
+              <table>
+                <caption>Dependencies that need attention</caption>
+                <thead><tr><th scope="col">Package</th><th scope="col">Expected</th><th scope="col">Installed</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
           </section>
         </template>
 
@@ -582,46 +609,10 @@
             <h3 id="ollama-result-title"></h3>
             <dl id="ollama-results" class="measurement-list"></dl>
           </div>
-          <details class="repair-help">
-            <summary>How to test this repair</summary>
-            <p>Open the test app on port 8001 with its own Ollama port, then find this card. Look for <strong>Stopped</strong>, approve the start, and verify that Ollama responds. Use <strong>Review undo</strong> to stop the test instance.</p>
-          </details>
         </section>
+          </div>
+        </details>
 
-        <section id="mac-repair-demo" class="repair-panel" aria-labelledby="mac-repair-title">
-          <div class="repair-heading">
-            <h2 id="mac-repair-title">macOS setting test</h2>
-            <span id="mac-demo-indicator" class="repair-indicator">Checking…</span>
-          </div>
-          <p>Practice a repair with one test preference owned by this app.</p>
-          <p id="mac-demo-state" class="repair-state" role="status"></p>
-          <div class="resolution-buttons">
-            <button id="mac-demo-seed" class="primary" type="button" hidden>Create test issue</button>
-            <button id="mac-demo-repair" class="primary" type="button" hidden>Review repair</button>
-            <button id="mac-demo-undo" class="secondary" type="button" hidden>Undo test repair</button>
-            <button id="mac-demo-reset" class="secondary" type="button" hidden>Clean up test setting</button>
-          </div>
-          <section id="mac-demo-approval" class="repair-approval" aria-labelledby="mac-demo-approval-title" hidden>
-            <h3 id="mac-demo-approval-title">Approve the test preference change</h3>
-            <p id="mac-demo-recommendation"></p>
-            <dl id="mac-demo-approval-details" class="measurement-list"></dl>
-            <div class="resolution-buttons">
-              <button id="mac-demo-approve" class="primary" type="button">Approve and repair</button>
-              <button id="mac-demo-cancel" class="secondary" type="button">Cancel</button>
-            </div>
-          </section>
-          <p id="mac-demo-feedback" class="status" role="status"></p>
-          <dl id="mac-demo-result" class="measurement-list repair-measurements"></dl>
-          <details class="repair-help">
-            <summary>Manual test checklist</summary>
-            <ol>
-              <li>Create the test issue and check that the value is <strong>Off</strong>.</li>
-              <li>Click <strong>Review repair</strong>. Check the target and the change, then select <strong>Approve and repair</strong>.</li>
-              <li>Look for <strong>Verified</strong> and compare <strong>Before: Off</strong> with <strong>After: On</strong>.</li>
-              <li>Undo the repair, then clean up the test setting.</li>
-            </ol>
-          </details>
-        </section>
       </div>
     </section>
     </div>

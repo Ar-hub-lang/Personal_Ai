@@ -34,7 +34,7 @@ SYMPTOMS = {
     "vpn": {
         "resource": ("cant open", "cannot open", "cant access", "cannot access", "cant reach", "cannot reach", "wont open", "resource", "intranet", "internal site", "shared drive"),
         "sign-in": ("sign in", "signing in", "signin", "login", "log in", "mfa", "2fa", "verification", "authentication", "credentials", "password"),
-        "cannot-connect": ("cant connect", "cannot connect", "wont connect", "not connecting", "not connect", "connection failed", "connection failure", "connect failed", "connection error", "timeout", "timed out", "timing out", "disconnects", "disconnected", "keeps disconnecting"),
+        "cannot-connect": ("cant connect", "cannot connect", "wont connect", "not connecting", "not connect", "connection failed", "connection failure", "connect failed", "connection error", "timeout", "times out", "timed out", "timing out", "disconnects", "disconnected", "keeps disconnecting"),
     },
     "printer": {
         "offline": ("offline", "not responding", "isnt responding", "paper jam", "printer error"),
@@ -53,6 +53,14 @@ SYMPTOMS = {
         "failed": ("failed", "cant install", "cannot install", "wont install", "not installing", "error", "disk space", "insufficient space", "download stuck"),
     },
 }
+
+SINGLE_SITE = re.compile(
+    r"\b(?:one|this|a single|a specific|that) (?:support )?(?:site|website|service)\b"
+)
+VPN_CONNECTED = ("vpn connects", "vpn is connected", "vpn says connected", "vpn says its connected")
+VPN_RESOURCES = (
+    "resource", "resources", "intranet", "internal site", "internal sites", "shared drive", "shared resources",
+)
 
 MEASUREMENT_LABELS = {
     "connectivity": "Wi-Fi & Internet", "slow-computer": "Slow computer", "ports": "TCP port usage",
@@ -111,11 +119,25 @@ def classify(description: str) -> dict:
         return clarify("Which part of the issue should we troubleshoot first?", choices)
     if categories:
         workflow = categories[0]
-        if workflow in {"network", "slow-computer"}:
-            return classified(check_choice("connectivity" if workflow == "network" else workflow))
+        if workflow == "network":
+            choice = check_choice("connectivity")
+            if SINGLE_SITE.search(text) and matches(text, (
+                "fails", "failing", "will not open", "wont open", "will not load", "wont load", "cannot open",
+                "cant open", "cannot reach", "cant reach", "unavailable",
+            )):
+                choice["site_issue"] = True
+            return classified(choice)
+        if workflow == "slow-computer":
+            return classified(check_choice(workflow))
         symptoms = [key for key, terms in SYMPTOMS[workflow].items() if matches(text, terms)]
-        if workflow == "vpn" and "resource" in symptoms and matches(text, ("vpn connects", "vpn is connected", "vpn says connected")):
-            symptoms = ["resource"]
+        if workflow == "vpn":
+            if matches(text, VPN_CONNECTED) and ("resource" in symptoms or matches(text, VPN_RESOURCES)):
+                symptoms = ["resource"]
+            elif "cannot-connect" in symptoms and re.search(
+                r"\bbefore (?:(?:i|we) (?:can )?|asking me to )?(?:sign(?:ing)? in|log(?:ging)? in|authentication)\b",
+                text,
+            ):
+                symptoms = ["cannot-connect"]
         if len(symptoms) == 1:
             return classified(workflow_choice(workflow, symptoms[0]))
         return clarify(f"What happens with {WORKFLOWS[workflow].label.lower()}?",

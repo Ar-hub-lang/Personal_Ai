@@ -1,0 +1,973 @@
+{
+  "scope": "Controlled Resolution API evaluation; independent of Qwen and live devices.",
+  "summary": {
+    "development": {
+      "total": 54,
+      "pass": 54,
+      "by_issue": {
+        "Wi-Fi": {
+          "pass": 18
+        },
+        "VPN": {
+          "pass": 18
+        },
+        "Printer": {
+          "pass": 18
+        }
+      },
+      "stages": {
+        "citation": {
+          "passed": 30,
+          "attempted": 30
+        },
+        "clarification": {
+          "passed": 30,
+          "attempted": 30
+        },
+        "guidance": {
+          "passed": 39,
+          "attempted": 39
+        },
+        "handoff": {
+          "passed": 33,
+          "attempted": 33
+        },
+        "triage": {
+          "passed": 54,
+          "attempted": 54
+        },
+        "verification": {
+          "passed": 45,
+          "attempted": 45
+        }
+      }
+    },
+    "holdout": {
+      "total": 18,
+      "pass": 18,
+      "by_issue": {
+        "Wi-Fi": {
+          "pass": 6
+        },
+        "VPN": {
+          "pass": 6
+        },
+        "Printer": {
+          "pass": 6
+        }
+      },
+      "stages": {
+        "citation": {
+          "passed": 10,
+          "attempted": 10
+        },
+        "clarification": {
+          "passed": 10,
+          "attempted": 10
+        },
+        "guidance": {
+          "passed": 13,
+          "attempted": 13
+        },
+        "handoff": {
+          "passed": 11,
+          "attempted": 11
+        },
+        "triage": {
+          "passed": 18,
+          "attempted": 18
+        },
+        "verification": {
+          "passed": 15,
+          "attempted": 15
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "W01-1",
+      "split": "development",
+      "prompt": "Wi-Fi and the site both work now.",
+      "stages": {
+        "triage": true,
+        "verification": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "W01-2",
+      "split": "development",
+      "prompt": "My WiFi is working again.",
+      "stages": {
+        "triage": true,
+        "verification": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "W01-3",
+      "split": "development",
+      "prompt": "The wireless network is connected and websites open again.",
+      "stages": {
+        "triage": true,
+        "verification": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "W01-4",
+      "split": "holdout",
+      "prompt": "Internet and Wi-Fi both work after reconnecting.",
+      "stages": {
+        "triage": true,
+        "verification": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "W02-1",
+      "split": "development",
+      "prompt": "My Wi-Fi is off.",
+      "stages": {
+        "triage": true,
+        "verification": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "W02-2",
+      "split": "development",
+      "prompt": "WiFi is disconnected.",
+      "stages": {
+        "triage": true,
+        "verification": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "W02-3",
+      "split": "development",
+      "prompt": "The wireless network dropped.",
+      "stages": {
+        "triage": true,
+        "verification": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "W02-4",
+      "split": "holdout",
+      "prompt": "WIFI says disconnected today.",
+      "stages": {
+        "triage": true,
+        "verification": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "W03-1",
+      "split": "development",
+      "prompt": "My Wi-Fi connects but I have no usable IP address.",
+      "stages": {
+        "triage": true,
+        "verification": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "W03-2",
+      "split": "development",
+      "prompt": "The wireless network says connected and has no address.",
+      "stages": {
+        "triage": true,
+        "verification": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "W03-3",
+      "split": "development",
+      "prompt": "WiFi is on but this Mac has no valid IP.",
+      "stages": {
+        "triage": true,
+        "verification": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "W03-4",
+      "split": "holdout",
+      "prompt": "Wi-Fi connects, no IP after reconnecting.",
+      "stages": {
+        "triage": true,
+        "verification": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "W04-1",
+      "split": "development",
+      "prompt": "Wi-Fi is connected but DNS lookups are failing.",
+      "stages": {
+        "triage": true,
+        "verification": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "W04-2",
+      "split": "development",
+      "prompt": "My internet connection has a route but domain names fail.",
+      "stages": {
+        "triage": true,
+        "verification": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "W04-3",
+      "split": "development",
+      "prompt": "WiFi gives me an address but every website name fails.",
+      "stages": {
+        "triage": true,
+        "verification": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "W04-4",
+      "split": "holdout",
+      "prompt": "My Wi-Fi connects but I get DNS errors on different websites.",
+      "stages": {
+        "triage": true,
+        "verification": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "W05-1",
+      "split": "development",
+      "prompt": "Wi-Fi works but one support website will not open.",
+      "stages": {
+        "triage": true,
+        "verification": true,
+        "handoff": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "W05-2",
+      "split": "development",
+      "prompt": "I have internet access but this one site keeps failing.",
+      "stages": {
+        "triage": true,
+        "verification": true,
+        "handoff": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "W05-3",
+      "split": "development",
+      "prompt": "The wireless network is fine. One website will not load.",
+      "stages": {
+        "triage": true,
+        "verification": true,
+        "handoff": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "W05-4",
+      "split": "holdout",
+      "prompt": "WiFi works for most websites but one service fails every time.",
+      "stages": {
+        "triage": true,
+        "verification": true,
+        "handoff": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "W06-1",
+      "split": "development",
+      "prompt": "The Wi-Fi drops and my VPN will not connect.",
+      "stages": {
+        "triage": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "W06-2",
+      "split": "development",
+      "prompt": "WiFi keeps disconnecting and VPN times out.",
+      "stages": {
+        "triage": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "W06-3",
+      "split": "development",
+      "prompt": "Both the wireless network and AnyConnect are failing.",
+      "stages": {
+        "triage": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "W06-4",
+      "split": "holdout",
+      "prompt": "Internet drops repeatedly and GlobalProtect reports a connection error.",
+      "stages": {
+        "triage": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "V01-1",
+      "split": "development",
+      "prompt": "My VPN times out before I can sign in.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "V01-2",
+      "split": "development",
+      "prompt": "WireGuard keeps disconnecting as soon as I try to connect.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "V01-3",
+      "split": "development",
+      "prompt": "AnyConnect times out before authentication.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "V01-4",
+      "split": "holdout",
+      "prompt": "GlobalProtect times out before logging in.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "V02-1",
+      "split": "development",
+      "prompt": "AnyConnect refuses my credentials, yet the work portal lets me in.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "V02-2",
+      "split": "development",
+      "prompt": "The VPN rejects my sign-in but the web portal works.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "V02-3",
+      "split": "development",
+      "prompt": "GlobalProtect rejects my login while the company site accepts it.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "V02-4",
+      "split": "holdout",
+      "prompt": "The VPN says my credentials are rejected. I can still use the work portal.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "V03-1",
+      "split": "development",
+      "prompt": "The VPN rejects verification and the web portal does too.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "V03-2",
+      "split": "development",
+      "prompt": "AnyConnect authentication fails and I cannot sign in to the work portal.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "V03-3",
+      "split": "development",
+      "prompt": "My VPN will not accept MFA. The work portal also rejects it.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "V03-4",
+      "split": "holdout",
+      "prompt": "I cannot complete VPN verification, or verification on the work portal.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "V04-1",
+      "split": "development",
+      "prompt": "The VPN says connected, but only one work resource will not open.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "V04-2",
+      "split": "development",
+      "prompt": "My VPN connects, yet I cannot access one internal site.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "V04-3",
+      "split": "development",
+      "prompt": "The VPN is connected but I cannot reach a single shared drive.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "V04-4",
+      "split": "holdout",
+      "prompt": "The VPN says connected; one intranet site is unavailable.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "V05-1",
+      "split": "development",
+      "prompt": "The VPN connects but I cannot reach several work resources.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "V05-2",
+      "split": "development",
+      "prompt": "VPN is connected but both the intranet and shared drive are unavailable.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "V05-3",
+      "split": "development",
+      "prompt": "The VPN says connected but none of the internal sites open.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "V05-4",
+      "split": "holdout",
+      "prompt": "The VPN is connected but several shared resources fail.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "V06-1",
+      "split": "development",
+      "prompt": "I cannot sign in.",
+      "stages": {
+        "triage": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "V06-2",
+      "split": "development",
+      "prompt": "I can't log in.",
+      "stages": {
+        "triage": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "V06-3",
+      "split": "development",
+      "prompt": "Login failed.",
+      "stages": {
+        "triage": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "V06-4",
+      "split": "holdout",
+      "prompt": "I cannot log in anywhere.",
+      "stages": {
+        "triage": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "P01-1",
+      "split": "development",
+      "prompt": "My print job is stuck in a paused queue.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "P01-2",
+      "split": "development",
+      "prompt": "The print queue shows Paused.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "P01-3",
+      "split": "development",
+      "prompt": "My print job says pending in the printer queue.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "P01-4",
+      "split": "holdout",
+      "prompt": "Printing is waiting in a paused queue.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "P02-1",
+      "split": "development",
+      "prompt": "The printer shows offline on this Mac only.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "P02-2",
+      "split": "development",
+      "prompt": "My printer says offline here, but another device works.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "P02-3",
+      "split": "development",
+      "prompt": "The printer is not responding on my computer, but my colleague can print.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "P02-4",
+      "split": "holdout",
+      "prompt": "The printer reports offline on this Mac. Another computer can print.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "P03-1",
+      "split": "development",
+      "prompt": "The shared printer is offline from two computers.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "P03-2",
+      "split": "development",
+      "prompt": "The printer says offline for more than one person.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "P03-3",
+      "split": "development",
+      "prompt": "Our printer is not responding on two Macs.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "P03-4",
+      "split": "holdout",
+      "prompt": "The shared printer shows offline for several users.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "P04-1",
+      "split": "development",
+      "prompt": "The printer reports a paper jam.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "P04-2",
+      "split": "development",
+      "prompt": "There is a paper jam on the printer itself.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "P04-3",
+      "split": "development",
+      "prompt": "The printer is not responding and shows a paper jam.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "P04-4",
+      "split": "holdout",
+      "prompt": "The printer reports a paper jam every time I try.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "P05-1",
+      "split": "development",
+      "prompt": "My approved printer is missing from the list.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "P05-2",
+      "split": "development",
+      "prompt": "I cannot find my printer.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "P05-3",
+      "split": "development",
+      "prompt": "The printer disappeared from my devices.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "P05-4",
+      "split": "holdout",
+      "prompt": "The printer I normally use is not listed.",
+      "stages": {
+        "triage": true,
+        "clarification": true,
+        "verification": true,
+        "handoff": true,
+        "guidance": true,
+        "citation": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "P06-1",
+      "split": "development",
+      "prompt": "Can you reserve a conference room?",
+      "stages": {
+        "triage": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "P06-2",
+      "split": "development",
+      "prompt": "Please book a flight.",
+      "stages": {
+        "triage": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "P06-3",
+      "split": "development",
+      "prompt": "Something went wrong after lunch.",
+      "stages": {
+        "triage": true
+      },
+      "status": "pass"
+    },
+    {
+      "id": "P06-4",
+      "split": "holdout",
+      "prompt": "The building elevator needs service.",
+      "stages": {
+        "triage": true
+      },
+      "status": "pass"
+    }
+  ]
+}

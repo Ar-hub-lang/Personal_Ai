@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "IT Support Website Block List",
+  "version": "1.0.0",
+  "description": "Enforce user-approved hostname rules from the local IT Support app.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA2hBhyqmFhWzCdneXrQhnoDlzs+LQFFjSC32IPEkAbA39lNT6PBvrJ10BUnKxaIDj69Ln/sEBRuSZ8WelVz3BY2dMbYpYmeAJr6k1NBmbN2txJp+/UDUe8646dfnCewsIvLDWtnWLq0SsnsJZ/8/vK8QHN58GJj6xfRcmnid9enGTF2FFQIfNc0EtovQHOJMM2yRFIFnwgQrSxwi2H2ZCNzv1/n/3TdWYglaOEBghHdAhbrY2sSzp3PaAhPLzApIXbqT5UHmTTbKAZE5Xg4PfyaUpUVb6ZOlgBm4e0xifuHzdbrYH3Nc4or5493hrqddw8B709nzIKttvQmXSfiiSIwIDAQAB",
+  "permissions": [
+    "declarativeNetRequest"
+  ],
+  "externally_connectable": {
+    "matches": [
+      "http://127.0.0.1/*"
+    ]
+  },
+  "background": {
+    "service_worker": "background.js"
+  }
+}

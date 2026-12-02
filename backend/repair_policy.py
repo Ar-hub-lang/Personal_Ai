@@ -7,6 +7,8 @@ import stat
 from pathlib import Path
 
 ACTIONS = {
+    "restore-wifi-proxy": ("Restore a saved Wi-Fi proxy", "Current Mac Wi-Fi service, manual HTTP or HTTPS",
+                           "Restore the previous effective manual proxy setting."),
     "turn-on-macos-wifi": ("Turn on Wi-Fi", "Current Mac Wi-Fi adapter", "Restore the previous Off state."),
     "restore-automatic-wifi-dns": ("Restore automatic Wi-Fi DNS", "Current Mac Wi-Fi service",
                                   "Restore the previously saved DNS server list."),
@@ -21,7 +23,7 @@ ACTIONS = {
                                    "Restore the exact before image."),
     "restore-dns-test-fixture": ("Restore a test DNS profile", "Disposable test", "Restore the saved test profile."),
 }
-NETWORK_ACTIONS = {"turn-on-macos-wifi", "restore-automatic-wifi-dns"}
+NETWORK_ACTIONS = {"turn-on-macos-wifi", "restore-automatic-wifi-dns", "restore-wifi-proxy"}
 EVENTS = {
     "start_approved", "start_failed", "rollback_approved", "cleanup_incomplete",
     "create_approved", "create_failed", "created", "repair_approved", "repair_failed",
