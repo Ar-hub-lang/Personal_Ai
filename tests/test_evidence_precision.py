@@ -3,7 +3,8 @@ import asyncio
 import httpx
 
 from backend import documents, main, rag_search
-from backend.evidence_precision import focus_excerpts, metric_supported, verified_brief
+from backend.document_intake import index_document
+from backend.evidence_precision import focus_excerpts, metric_supported, recover_fact_citation, verified_brief
 from benchmarks.pdf_qa import make_pdf
 
 
@@ -54,6 +55,54 @@ def test_only_supporting_page_is_cited_for_a_scoped_answer(monkeypatch, tmp_path
             }
 
     asyncio.run(check())
+
+
+def test_document_answer_recovers_duration_from_correct_section(monkeypatch, tmp_path):
+    monkeypatch.setenv("PERSONAL_AI_COLLECTION", "1")
+    monkeypatch.setenv("IT_SUPPORT_PRODUCT", "1")
+    monkeypatch.setenv("RAG_EVIDENCE_IDS", "1")
+    monkeypatch.setattr(documents, "DATABASE_PATH", tmp_path / "it.sqlite3")
+    index_document("printing.md", (
+        b"# Shared printers\nUse your staff badge to release jobs.\n"
+        b"# Queue limits\nThe printer removes unreleased jobs after 25 minutes. "
+        b"Contact the Facilities Desk for paper jams."
+    ))
+
+    async def ollama(prompt, instructions, *, response_format):
+        assert "[1] (printing.md, section 1)" in prompt
+        assert "[2] (printing.md, section 2)" in prompt
+        return '{"answer":"25 minutes","evidence_ids":[1]}'
+
+    monkeypatch.setattr(main, "ask_ollama", ollama)
+
+    async def check():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app), base_url="http://test") as client:
+            response = await client.post("/documents/ask", json={
+                "prompt": "How long will the printer hold a job if I never release it?",
+            })
+            assert response.raise_for_status().json() == {
+                "reply": "Queue limits The printer removes unreleased jobs after 25 minutes.",
+                "sources": [{"filename": "printing.md", "page": 2, "section": "Queue limits"}],
+            }
+
+    asyncio.run(check())
+
+
+def test_fact_citation_recovery_requires_a_unique_relevant_location():
+    question = "Which queue do I use for colour printing?"
+    selected = [("printing.md", 2, "Paper jams go to the Facilities Desk.")]
+    answer = ("printing.md", 1, "Color jobs go to BRColor.")
+    assert recover_fact_citation(question, "BRColor", selected, [*selected, answer]) == [answer]
+    assert recover_fact_citation(question, "BRColor", selected, [*selected, answer, (
+        "printing.md", 3, "Color jobs go to BRColor.",
+    )]) == []
+    assert recover_fact_citation(question, "BRColor", selected, [*selected, (
+        "another-guide.md", 1, answer[2],
+    )]) == []
+    assert recover_fact_citation(question, "BRColor", selected, [*selected, (
+        "printing.md", 1, "BRColor is the stockroom asset label.",
+    )]) == []
+    assert recover_fact_citation(question, "BRColor appears in the guide.", selected, [*selected, answer]) == []
 
 
 def test_start_question_leaves_out_actions_after_completion():

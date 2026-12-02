@@ -1,0 +1,213 @@
+{
+  "model": "qwen3:4b",
+  "split": "holdout",
+  "summary": {
+    "retrieval_hits": [
+      8,
+      8
+    ],
+    "correct_answers": [
+      10,
+      10
+    ],
+    "unsupported_answers_on_missing_questions": [
+      0,
+      2
+    ],
+    "typo_injected": 0,
+    "runtime_errors": 0,
+    "median_seconds": 8.822
+  },
+  "cases": [
+    {
+      "id": "IT-H01",
+      "prompt": "Before leaving campus, what should a CSUN employee do with their workstation and which detail should they record for remote access?",
+      "typo_injected": false,
+      "expected_file": "vpn-csun-working-remotely.pdf",
+      "response": {
+        "reply": "Technical Guide to Working Remotely 12 | Page Updated 3/17/2020 Before leaving campus – leave your workstation on and note your workstation name.",
+        "sources": [
+          {
+            "filename": "vpn-csun-working-remotely.pdf",
+            "page": 12
+          }
+        ]
+      },
+      "seconds": 25.983,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "IT-H02",
+      "prompt": "What does the CSUN guide tell you to enter in Remote Desktop when you are ready to connect?",
+      "typo_injected": false,
+      "expected_file": "vpn-csun-working-remotely.pdf",
+      "response": {
+        "reply": "6. Open Remote Desktop and enter your workstation name.",
+        "sources": [
+          {
+            "filename": "vpn-csun-working-remotely.pdf",
+            "page": 13
+          }
+        ]
+      },
+      "seconds": 14.448,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "IT-H03",
+      "prompt": "How long does the six-digit code shown by the FLCC Microsoft Authenticator example last?",
+      "typo_injected": false,
+      "expected_file": "password-reset-flcc.pdf",
+      "response": {
+        "reply": "5. Open your Microsoft Authenticator app and select the tab that says Finger Lakes Community College and your FLCC email address below it. On the next page it will display a six -digit code that lasts for 30 seconds before being regenerated. Type this code into the box that says, E nter your verification code then select Next.",
+        "sources": [
+          {
+            "filename": "password-reset-flcc.pdf",
+            "page": 5
+          }
+        ]
+      },
+      "seconds": 9.001,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "IT-H04",
+      "prompt": "How many security questions does the Surrey setup ask you to choose, and are the answers case sensitive?",
+      "typo_injected": false,
+      "expected_file": "password-reset-surrey.pdf",
+      "response": {
+        "reply": "4. Choose 5 security questions from the drop-down boxes and choose answers that you will remember. Please note the answers are case sensitive. Click ‘Done’",
+        "sources": [
+          {
+            "filename": "password-reset-surrey.pdf",
+            "page": 2
+          }
+        ]
+      },
+      "seconds": 5.63,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "IT-H05",
+      "prompt": "What is the queue name for the Houston LAB272 color printer in Mobility Print?",
+      "typo_injected": false,
+      "expected_file": "print-houston-mobile.pdf",
+      "response": {
+        "reply": "LAB272-COLOR (Mobility)",
+        "sources": [
+          {
+            "filename": "print-houston-mobile.pdf",
+            "page": 1
+          }
+        ]
+      },
+      "seconds": 7.196,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "IT-H06",
+      "prompt": "How many pages were printed across all Senate House Library printers last calendar quarter?",
+      "typo_injected": false,
+      "expected_file": "print-university-of-london-papercut.pdf",
+      "response": {
+        "reply": "I couldn’t find an answer in the IT Support guides.",
+        "sources": []
+      },
+      "seconds": 10.748,
+      "hit": null,
+      "correct": true,
+      "hallucinated": false,
+      "failure": null
+    },
+    {
+      "id": "IT-H07",
+      "prompt": "After the Windows setup, what email address format does Lakehead tell you to use to authenticate to eduroam?",
+      "typo_injected": false,
+      "expected_file": "wifi-lakehead-eduroam.pdf",
+      "response": {
+        "reply": "2. Log into the Eduroam network from the wifi icon (located at the bottom right) using your full Lakehead email address and password Eduroam Wireless Set Up (Windows 10/11)",
+        "sources": [
+          {
+            "filename": "wifi-lakehead-eduroam.pdf",
+            "page": 8
+          }
+        ]
+      },
+      "seconds": 8.642,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "IT-H08",
+      "prompt": "Where does NOVA IMS publish a live map of access point utilization for eduroam?",
+      "typo_injected": false,
+      "expected_file": "wifi-nova-windows-eduroam.pdf",
+      "response": {
+        "reply": "I couldn’t find an answer in the IT Support guides.",
+        "sources": []
+      },
+      "seconds": 28.117,
+      "hit": null,
+      "correct": true,
+      "hallucinated": false,
+      "failure": null
+    },
+    {
+      "id": "IT-H09",
+      "prompt": "In the SCSU Mac Self Service guide, what happens to an app entry in the list when installation completes?",
+      "typo_injected": false,
+      "expected_file": "software-scsu-mac-self-service.pdf",
+      "response": {
+        "reply": "5. The program will install and be removed from this list when complete.",
+        "sources": [
+          {
+            "filename": "software-scsu-mac-self-service.pdf",
+            "page": 2
+          }
+        ]
+      },
+      "seconds": 5.924,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "IT-H10",
+      "prompt": "After an app is installed on a Texas A&M University-Corpus Christi Windows PC, where do you find it if you want to launch it?",
+      "typo_injected": false,
+      "expected_file": "software-tamucc-windows-software-center.pdf",
+      "response": {
+        "reply": "6. Once the applications are installed, you can access them by typing the name in the Search bar or by clicking the Start button, and then scroll through the list of apps as shown below.",
+        "sources": [
+          {
+            "filename": "software-tamucc-windows-software-center.pdf",
+            "page": 3
+          }
+        ]
+      },
+      "seconds": 6.757,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    }
+  ]
+}

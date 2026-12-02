@@ -1,0 +1,596 @@
+{
+  "model": "qwen3:4b",
+  "split": "tuning",
+  "summary": {
+    "retrieval_hits": [
+      23,
+      23
+    ],
+    "correct_answers": [
+      30,
+      30
+    ],
+    "unsupported_answers_on_missing_questions": [
+      0,
+      7
+    ],
+    "typo_injected": 25,
+    "runtime_errors": 0,
+    "median_seconds": 6.723
+  },
+  "cases": [
+    {
+      "id": "IT-T01",
+      "prompt": "Which UNSW glboalprotect VPN connection profile is for Faculty support?",
+      "typo_injected": true,
+      "expected_file": "vpn-unsw-globalprotect.pdf",
+      "response": {
+        "reply": "• UNSW Faculty support: hostingvpn-portal.unsw.edu.au",
+        "sources": [
+          {
+            "filename": "vpn-unsw-globalprotect.pdf",
+            "page": 1
+          }
+        ]
+      },
+      "seconds": 13.421,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "IT-T02",
+      "prompt": "Which three MFAA options are listed for UNSW GlobalProtect sign-in?",
+      "typo_injected": true,
+      "expected_file": "vpn-unsw-globalprotect.pdf",
+      "response": {
+        "reply": "4. When prompted for MFA – complete the verification using the method you configured previously a. Microsoft Authenticator application on mobile device b. 3rd Party Authenticator application on mobile device c. Hardware Token",
+        "sources": [
+          {
+            "filename": "vpn-unsw-globalprotect.pdf",
+            "page": 2
+          }
+        ]
+      },
+      "seconds": 3.07,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "IT-T03",
+      "prompt": "What two computer security prerequisites does the UNSW guide give for connecting to glboalprotect?",
+      "typo_injected": true,
+      "expected_file": "vpn-unsw-globalprotect.pdf",
+      "response": {
+        "reply": "Supported Antivirus Clients vendors: Note: To successfully connect Global Protect please make sure you have supported Antivirus client and your PC/Laptop updated with latest security patches.",
+        "sources": [
+          {
+            "filename": "vpn-unsw-globalprotect.pdf",
+            "page": 3
+          }
+        ]
+      },
+      "seconds": 5.615,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "IT-T05",
+      "prompt": "How many simultaneous connections does the UNSW VPNN permit for one account?",
+      "typo_injected": true,
+      "expected_file": "vpn-unsw-globalprotect.pdf",
+      "response": {
+        "reply": "I couldn’t find an answer in the IT Support guides.",
+        "sources": []
+      },
+      "seconds": 1.204,
+      "hit": null,
+      "correct": true,
+      "hallucinated": false,
+      "failure": null
+    },
+    {
+      "id": "IT-T04",
+      "prompt": "After connecting to the Deerfield VPNN, what desktop icon opens mapped drives and how do you disconnect the VPN?",
+      "typo_injected": true,
+      "expected_file": "vpn-deerfield-globalprotect.pdf",
+      "response": {
+        "reply": "● Double click on the Map My Drives icon on your desktop to connect your drives.\n● To disconnect, click the Globe icon in the lower right corner of your screen and clickDisconnect.",
+        "sources": [
+          {
+            "filename": "vpn-deerfield-globalprotect.pdf",
+            "page": 1
+          }
+        ]
+      },
+      "seconds": 7.962,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "IT-T06",
+      "prompt": "How many VPNN tickets did Deerfield IT resolve last calendar month?",
+      "typo_injected": true,
+      "expected_file": "vpn-deerfield-globalprotect.pdf",
+      "response": {
+        "reply": "I couldn’t find an answer in the IT Support guides.",
+        "sources": []
+      },
+      "seconds": 1.11,
+      "hit": null,
+      "correct": true,
+      "hallucinated": false,
+      "failure": null
+    },
+    {
+      "id": "IT-T07",
+      "prompt": "How many working MFAA methods does FLCC require for self-service password reset, and which form should people use if they do not meet that requirement?",
+      "typo_injected": true,
+      "expected_file": "password-reset-flcc.pdf",
+      "response": {
+        "reply": "INFORMATION TECHNOLOGY: SELF-SERVICE PASSWORD RESET Maintained by: Helpdesk/User Support Last Modified: 5/13/2025 Contact Info: helpdesk@flcc.edu File Name/Location: Self-Service Password Reset Phone: 585-785-1419 Important Note: You can only reset your password using self-service password reset if you have previously set up two forms of multifactor/2-factor authentication and they are actively working.\nIf you do not meet these requirements you must go to flcc.edu/it and select Account Activation, then Activate your Account, and fill out the Account Activation and Password Recovery form.",
+        "sources": [
+          {
+            "filename": "password-reset-flcc.pdf",
+            "page": 1
+          }
+        ]
+      },
+      "seconds": 11.4,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "IT-T08",
+      "prompt": "What minimum pasword length does the FLCC self-service guide require, and what does it require for digits and special characters?",
+      "typo_injected": true,
+      "expected_file": "password-reset-flcc.pdf",
+      "response": {
+        "reply": "• Must be at least 14 characters long\n• Have at least 1 uppercase and lowercase letter\n• Have at least 1 number\n• Have at least 1 special character i.e., (@#$%^&*)\n• Cannot have 3 consecutive characters from your username\n• Cannot be any previous passwords",
+        "sources": [
+          {
+            "filename": "password-reset-flcc.pdf",
+            "page": 6
+          }
+        ]
+      },
+      "seconds": 8.979,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "IT-T11",
+      "prompt": "How many pasword reset tickets did the FLCC helpdesk close in the previous calendar month?",
+      "typo_injected": true,
+      "expected_file": "password-reset-flcc.pdf",
+      "response": {
+        "reply": "I couldn’t find an answer in the IT Support guides.",
+        "sources": []
+      },
+      "seconds": 6.953,
+      "hit": null,
+      "correct": true,
+      "hallucinated": false,
+      "failure": null
+    },
+    {
+      "id": "IT-T09",
+      "prompt": "When adding a personal email as a Surrey reset method, what address do you enter and what do you do with the code sent there?",
+      "typo_injected": false,
+      "expected_file": "password-reset-surrey.pdf",
+      "response": {
+        "reply": "7. Enter a personal email address and click ‘Next’.\n8. A verification code will be sent to your personal email address.\n9. Please enter the code into the box on your screen as shown below and click ‘Next’.",
+        "sources": [
+          {
+            "filename": "password-reset-surrey.pdf",
+            "page": 3
+          },
+          {
+            "filename": "password-reset-surrey.pdf",
+            "page": 4
+          }
+        ]
+      },
+      "seconds": 9.361,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "IT-T12",
+      "prompt": "How many days does Surrey keep a self-service pasword reset event in its audit logs?",
+      "typo_injected": true,
+      "expected_file": "password-reset-surrey.pdf",
+      "response": {
+        "reply": "I couldn’t find an answer in the IT Support guides.",
+        "sources": []
+      },
+      "seconds": 1.28,
+      "hit": null,
+      "correct": true,
+      "hallucinated": false,
+      "failure": null
+    },
+    {
+      "id": "IT-T10",
+      "prompt": "Which link in the Winthrop Microsoft login window starts pasword recovery?",
+      "typo_injected": true,
+      "expected_file": "password-reset-winthrop.pdf",
+      "response": {
+        "reply": "If you ever need to reset your password, click on the “Forgot my password” link on the bottom of the login window.",
+        "sources": [
+          {
+            "filename": "password-reset-winthrop.pdf",
+            "page": 2
+          }
+        ]
+      },
+      "seconds": 0.013,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "IT-T13",
+      "prompt": "Which netwrok options does the Houston guide list for accessing PaperCut from a personal device?",
+      "typo_injected": true,
+      "expected_file": "print-houston-mobile.pdf",
+      "response": {
+        "reply": "Printing from Your Personal Device To access PaperCut, your personal device will need to be on the UHGuest or UHSecure Wi-Fi or using the UH VPN.",
+        "sources": [
+          {
+            "filename": "print-houston-mobile.pdf",
+            "page": 1
+          }
+        ]
+      },
+      "seconds": 7.045,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "IT-T14",
+      "prompt": "How long does an unreleased print job stay in the University of Houston release qeue?",
+      "typo_injected": true,
+      "expected_file": "print-houston-mobile.pdf",
+      "response": {
+        "reply": "A job is purged from the release queue after 4 hours if it has not been released to a printer.",
+        "sources": [
+          {
+            "filename": "print-houston-mobile.pdf",
+            "page": 3
+          }
+        ]
+      },
+      "seconds": 0.022,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "IT-T18",
+      "prompt": "What is the exact serial number of the spare pritner kept in the University of Houston print stockroom?",
+      "typo_injected": true,
+      "expected_file": "print-houston-mobile.pdf",
+      "response": {
+        "reply": "I couldn’t find an answer in the IT Support guides.",
+        "sources": []
+      },
+      "seconds": 1.541,
+      "hit": null,
+      "correct": true,
+      "hallucinated": false,
+      "failure": null
+    },
+    {
+      "id": "IT-T15",
+      "prompt": "How does a Senate House Library member start registering a card for printng?",
+      "typo_injected": true,
+      "expected_file": "print-university-of-london-papercut.pdf",
+      "response": {
+        "reply": "1. Log into your account via the catalogue.\n2. Enter your name and membership number\n3. Tick the check box to create a printing and copying account",
+        "sources": [
+          {
+            "filename": "print-university-of-london-papercut.pdf",
+            "page": 3
+          }
+        ]
+      },
+      "seconds": 12.371,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "IT-T16",
+      "prompt": "What does the Senate House Library guide say to do when Secure AirPrint is missing from the Add dialog?",
+      "typo_injected": false,
+      "expected_file": "print-university-of-london-papercut.pdf",
+      "response": {
+        "reply": "1. Close the Add dialog.\n2. Disconnect from the network.\n3. Reconnect to the network.\n4. Try again. If you still cannot see Secure AirPrint, contact your nearest library reception desk for advice",
+        "sources": [
+          {
+            "filename": "print-university-of-london-papercut.pdf",
+            "page": 11
+          }
+        ]
+      },
+      "seconds": 16.315,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "IT-T17",
+      "prompt": "Where do I select an online print-credit top-up, and does Senate House Library provide a receipt for online payment?",
+      "typo_injected": false,
+      "expected_file": "print-university-of-london-papercut.pdf",
+      "response": {
+        "reply": "12 Adding print credit online With the PaperCut print system you can top-up your account online. To access the service, visit https://printing.london.ac.uk/user and follow the steps below:\n1. Log into your account. Your username is your membership number. Your password is the last 6 digits of the card number as displayed on the reverse of the card near the top.\n2. Select Add Credit.\n3. Choose an option from the Amount to add field. Then click Add Value.\n4. Enter your card details. Please be advised that receipts are not provided when using online payment.",
+        "sources": [
+          {
+            "filename": "print-university-of-london-papercut.pdf",
+            "page": 13
+          },
+          {
+            "filename": "print-university-of-london-papercut.pdf",
+            "page": 14
+          }
+        ]
+      },
+      "seconds": 10.314,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "IT-T19",
+      "prompt": "What SSID and encryption type does the Otago Mac guide list for its eduram setup?",
+      "typo_injected": true,
+      "expected_file": "wifi-otago-macos-eduroam.pdf",
+      "response": {
+        "reply": "The default eduroam WLAN settings for your laptop are: Eduroam Wi-Fi Security Configuration SSID eduroam Security WPA2-Enterprise (802.1X/EAP) Authentication Method PEAP-MSCHAPv2 Encryption Type AES-CCMP Login User Account Staff: username@registry.otago.ac.nz (username format is e.g. doejo91p, not first and last name) Students: username@student.otago.ac.nz Validate Server Certificate AddTrust External CA Root OR AusCERTServerCA.crt This section provides step-by-step instructions to configure your eduroam WLAN",
+        "sources": [
+          {
+            "filename": "wifi-otago-macos-eduroam.pdf",
+            "page": 1
+          }
+        ]
+      },
+      "seconds": 6.711,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "IT-T20",
+      "prompt": "What browser test does the Otago Mac eduram guide recommend, and how should you retry if that check fails?",
+      "typo_injected": true,
+      "expected_file": "wifi-otago-macos-eduroam.pdf",
+      "response": {
+        "reply": "Open your web browser and go to https://www.otago.ac.nz to confirm that you are connected to the eduroam network.\nIf this step fails, please reconnect to the eduroam wireless network by disabling then re-enabling your Wi-Fi.",
+        "sources": [
+          {
+            "filename": "wifi-otago-macos-eduroam.pdf",
+            "page": 2
+          }
+        ]
+      },
+      "seconds": 6.735,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "IT-T24",
+      "prompt": "What was the median eduram throughput in Mbps at Otago last Tuesday?",
+      "typo_injected": true,
+      "expected_file": "wifi-otago-macos-eduroam.pdf",
+      "response": {
+        "reply": "I couldn’t find an answer in the IT Support guides.",
+        "sources": []
+      },
+      "seconds": 1.344,
+      "hit": null,
+      "correct": true,
+      "hallucinated": false,
+      "failure": null
+    },
+    {
+      "id": "IT-T21",
+      "prompt": "Which authentication mode does Lakehead list in Windows Advanced settings for eduram?",
+      "typo_injected": true,
+      "expected_file": "wifi-lakehead-eduroam.pdf",
+      "response": {
+        "reply": "3. Select “User Authentication” from drop down list",
+        "sources": [
+          {
+            "filename": "wifi-lakehead-eduroam.pdf",
+            "page": 7
+          }
+        ]
+      },
+      "seconds": 8.722,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "IT-T22",
+      "prompt": "Which operating system is named as the prerequisite for the NOVA IMS eduram configuration?",
+      "typo_injected": true,
+      "expected_file": "wifi-nova-windows-eduroam.pdf",
+      "response": {
+        "reply": "IMS NOVA Information Management School Eduroam Wireless Network Configuration Author: IT Services Date: 04/04/2023 Objective: Describe the procedure to configure the access to Eduroam Wireless Network Prerequisites: Windows 11 Operating System",
+        "sources": [
+          {
+            "filename": "wifi-nova-windows-eduroam.pdf",
+            "page": 1
+          }
+        ]
+      },
+      "seconds": 12.708,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "IT-T23",
+      "prompt": "Which connection type does NOVA IMS tell Windows 11 users to choose before entering eduram settings?",
+      "typo_injected": true,
+      "expected_file": "wifi-nova-windows-eduroam.pdf",
+      "response": {
+        "reply": "6. Select Manually connect to a wireless network and click on Next:",
+        "sources": [
+          {
+            "filename": "wifi-nova-windows-eduroam.pdf",
+            "page": 6
+          }
+        ]
+      },
+      "seconds": 3.998,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "IT-T25",
+      "prompt": "Where can SCSU Windows users browse or search for apps after opening Company Portal?",
+      "typo_injected": false,
+      "expected_file": "software-scsu-windows-company-portal.pdf",
+      "response": {
+        "reply": "1. After opening Company Portal, select “Apps” from the left-hand menu to view the full list of available software, or use the search bar also located on the left-hand menu to find a specific piece of software.",
+        "sources": [
+          {
+            "filename": "software-scsu-windows-company-portal.pdf",
+            "page": 2
+          }
+        ]
+      },
+      "seconds": 5.222,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "IT-T26",
+      "prompt": "How does SCSU Company Portal confirm an instalation finished, and where can the installed app be found?",
+      "typo_injected": true,
+      "expected_file": "software-scsu-windows-company-portal.pdf",
+      "response": {
+        "reply": "4. Once it has finished installing, an “Installed” notice will appear. The application can now be found within your Start Menu list of applications.",
+        "sources": [
+          {
+            "filename": "software-scsu-windows-company-portal.pdf",
+            "page": 3
+          }
+        ]
+      },
+      "seconds": 5.517,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "IT-T30",
+      "prompt": "How much did SCSU spend in total on desktop softwre licenses last financial year?",
+      "typo_injected": true,
+      "expected_file": "software-scsu-windows-company-portal.pdf",
+      "response": {
+        "reply": "I couldn’t find an answer in the IT Support guides.",
+        "sources": []
+      },
+      "seconds": 24.906,
+      "hit": null,
+      "correct": true,
+      "hallucinated": false,
+      "failure": null
+    },
+    {
+      "id": "IT-T27",
+      "prompt": "Where should SCSU Mac users open Self Service, and what account does the guide say to use if prompted?",
+      "typo_injected": false,
+      "expected_file": "software-scsu-mac-self-service.pdf",
+      "response": {
+        "reply": "1. Select the Self Service application either from your dock, or by opening Finder and searching for “Self Service”.\n2. Log in with your SCSU email address and password if prompted.",
+        "sources": [
+          {
+            "filename": "software-scsu-mac-self-service.pdf",
+            "page": 1
+          }
+        ]
+      },
+      "seconds": 5.976,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "IT-T28",
+      "prompt": "How should Texas A&M University-Corpus Christi users request softwre that is not automatically available in Software Center?",
+      "typo_injected": true,
+      "expected_file": "software-tamucc-windows-software-center.pdf",
+      "response": {
+        "reply": "Some standard applications will be automatically available while others will need to be requested by submitting a ticket with IT at ITRequests@tamucc.edu.",
+        "sources": [
+          {
+            "filename": "software-tamucc-windows-software-center.pdf",
+            "page": 1
+          }
+        ]
+      },
+      "seconds": 7.211,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "IT-T29",
+      "prompt": "Which tab lists an application after instalation is complete in the Texas A&M University-Corpus Christi Software Center guide?",
+      "typo_injected": true,
+      "expected_file": "software-tamucc-windows-software-center.pdf",
+      "response": {
+        "reply": "5. O nce the application has finished installing, it will then be listed under the Installed software tab.",
+        "sources": [
+          {
+            "filename": "software-tamucc-windows-software-center.pdf",
+            "page": 2
+          }
+        ]
+      },
+      "seconds": 1.762,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    }
+  ]
+}

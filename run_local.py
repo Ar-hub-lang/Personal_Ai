@@ -141,7 +141,13 @@ def main() -> int:
             services["Ollama"] = subprocess.Popen(
                 [str(OLLAMA), "serve"], cwd=PROJECT_ROOT, env=ollama_env, start_new_session=True
             )
-            wait_until_ready("Ollama", OLLAMA_PORT, "/api/version", services, should_stop)
+            try:
+                wait_until_ready("Ollama", OLLAMA_PORT, "/api/version", services, should_stop)
+            except RuntimeError:
+                failed = services.pop("Ollama")
+                if failed.poll() is None:
+                    stop_services({"Ollama": failed})
+                print("Ollama did not start. Open Resolution to review the available repair.", file=sys.stderr)
         if stopping:
             return 0
 
@@ -162,7 +168,8 @@ def main() -> int:
         services["FastAPI"] = subprocess.Popen(
             api_args, cwd=PROJECT_ROOT, env=api_env, start_new_session=not windows,
         )
-        wait_until_ready("FastAPI", API_PORT, "/health", services, should_stop)
+        api_services = {"FastAPI": services["FastAPI"]}
+        wait_until_ready("FastAPI", API_PORT, "/health", api_services, should_stop)
         if not stopping:
             product = api_env["PERSONAL_AI_COLLECTION"] == "1" and api_env.get("IT_SUPPORT_PRODUCT") == "1"
             name = "IT Support" if product else "Personal AI"
@@ -172,7 +179,11 @@ def main() -> int:
             else:
                 print("Press Ctrl+C to stop both servers.", flush=True)
         while not stopping:
-            check_processes(services)
+            check_processes(api_services)
+            ollama = services.get("Ollama")
+            if ollama and ollama.poll() is not None:
+                del services["Ollama"]
+                print("Ollama stopped. FastAPI is still running. Open Resolution to review the repair.", flush=True)
             time.sleep(0.25)
         return 0
     except (OSError, RuntimeError) as error:

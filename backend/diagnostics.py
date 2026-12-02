@@ -10,20 +10,24 @@ import subprocess
 import sys
 from contextlib import closing
 from dataclasses import dataclass
+from importlib import metadata
 from pathlib import Path
 from threading import BoundedSemaphore
 from typing import Annotated, Callable
 
 from fastapi import APIRouter, HTTPException, Request, Response
+from packaging.requirements import InvalidRequirement, Requirement
+from packaging.version import InvalidVersion
 from pydantic import BaseModel, ConfigDict, Field
 
-from backend import documents, windows_diagnostics
+from backend import documents, network_diagnostics, windows_diagnostics
+from backend.diagnostic_explanations import sign_finding
 from backend.diagnostic_result import CheckUnavailable, Finding
 from backend.local_settings import OLLAMA_PORT, local_port
 
 PROJECT = Path(__file__).resolve().parents[1]
 LOOPBACK_NAMES = {"127.0.0.1", "::1", "localhost"}
-DNS_TEST_NAME = "example.com"
+DNS_TEST_NAME = network_diagnostics.TEST_HOST
 CHECK_SLOTS = BoundedSemaphore(2)
 
 
@@ -31,7 +35,7 @@ CHECK_SLOTS = BoundedSemaphore(2)
 class Check:
     feature: int
     label: str
-    run: Callable[..., Finding]
+    run: Callable[..., Finding | tuple[Finding, dict[str, str]]]
 
 
 def command(*args: str, timeout: int = 5, accepted: tuple[int, ...] = (0,)) -> str:
@@ -118,13 +122,38 @@ def network() -> Finding:
 def dns() -> Finding:
     config = command("/usr/sbin/scutil", "--dns")
     resolvers = len(re.findall(r"^resolver #\d+", config, re.M))
-    resolution = command("/usr/bin/dscacheutil", "-q", "host", "-a", "name", DNS_TEST_NAME)
-    answers = len(re.findall(r"^(?:ip_address|ipv6_address):", resolution, re.M))
+    answers = macos_dns_answers()
     return Finding(
         "The system resolver returned an address." if answers else "The system resolver returned no addresses.",
         {"Test hostname": DNS_TEST_NAME, "Configured resolver entries": resolvers, "Addresses returned": answers},
         "ok" if answers else "attention",
     )
+
+
+def macos_dns_answers() -> int:
+    return sum(len(addresses) for addresses in macos_dns_lookup().values())
+
+
+def macos_dns_lookup() -> dict[str, tuple[str, ...]]:
+    resolution = command("/usr/bin/dscacheutil", "-q", "host", "-a", "name", DNS_TEST_NAME)
+    return {family: network_diagnostics.dns_addresses(re.findall(rf"^{field}:[ \t]*(\S+)", resolution, re.M))
+            for family, field in (("ipv4", "ip_address"), ("ipv6", "ipv6_address"))}
+
+
+def connectivity(probe_internet: bool) -> tuple[Finding, dict[str, str]]:
+    if platform.system() == "Windows":
+        inventory = network_diagnostics.windows_inventory(windows_diagnostics.powershell)
+        resolve = windows_diagnostics.dns_answers
+        curl = str(windows_diagnostics.WINDOWS_ROOT / "System32" / "curl.exe")
+    else:
+        inventory = network_diagnostics.macos_inventory(command)
+        resolve = macos_dns_answers
+        curl = "/usr/bin/curl"
+    finding = network_diagnostics.assess(
+        inventory, probe=probe_internet, resolve=resolve,
+        https=lambda: network_diagnostics.https_status(command, curl),
+    )
+    return finding, network_diagnostics.private_details(inventory)
 
 
 def listeners(port: int) -> list[str]:
@@ -188,7 +217,7 @@ def git() -> Finding:
     binary = shutil.which("git.exe") if platform.system() == "Windows" else "/usr/bin/git"
     if not binary:
         raise CheckUnavailable("Git was not found on PATH.")
-    args = (binary, "--no-optional-locks", "-C", str(PROJECT))
+    args = (binary, "--no-optional-locks", "-c", "core.fsmonitor=false", "-C", str(PROJECT))
     try:
         head = command(*args, "rev-parse", "--short", "HEAD")
     except CheckUnavailable:
@@ -198,31 +227,127 @@ def git() -> Finding:
     git_dirs = command(
         *args, "rev-parse", "--path-format=absolute",
         "--git-path", "MERGE_HEAD", "--git-path", "rebase-merge",
-        "--git-path", "rebase-apply", "--git-path", "CHERRY_PICK_HEAD",
+        "--git-path", "rebase-apply", "--git-path", "CHERRY_PICK_HEAD", "--git-path", "index.lock",
     ).splitlines()
-    operations = [Path(path).name for path in git_dirs if Path(path).exists()]
-    return Finding("Checked the project’s Git branch, index conflicts and in-progress operations.", {
+    operations = [Path(path).name for path in git_dirs[:-1] if Path(path).exists()]
+    index_locked = Path(git_dirs[-1]).exists()
+    worktree_changed = bool(command(
+        *args, "status", "--porcelain=v1", "--untracked-files=normal", "--ignore-submodules=dirty",
+    ))
+    local_config_keys = command(*args, "config", "--local", "--list", "--name-only", "--null").split("\0")
+    return Finding("Checked the Git branch, worktree, index and repository-local author setting.", {
         "Branch": branch or "Detached HEAD", "Commit": head,
         "Files with unresolved conflicts": len(conflicts), "In-progress markers": ", ".join(operations) or "None",
-    }, "attention" if conflicts or operations or not branch else "ok")
+        "Worktree has changes": worktree_changed, "Index lock present": index_locked,
+        "Repository-local author name set": "user.name" in local_config_keys,
+    }, "attention" if conflicts or operations or not branch or worktree_changed or index_locked else "ok")
 
 
 def python_environment() -> Finding:
     in_venv = sys.prefix != sys.base_prefix
-    return Finding("Inspected the Python runtime serving IT Support.", {
+    details = {
         "Version": platform.python_version(), "Virtual environment": in_venv,
         "Environment": Path(sys.prefix).name,
-    }, "ok" if in_venv else "attention")
+    }
+    requirements = PROJECT / "requirements.txt"
+    if not requirements.is_file():
+        return Finding("Inspected the Python runtime serving IT Support. No requirements.txt was found.",
+                       details, "ok" if in_venv else "attention")
+    missing = []
+    conflicts = []
+    checked = skipped = 0
+    for line in requirements.read_text(encoding="utf-8-sig").splitlines():
+        declaration = re.split(r"\s+#", line, maxsplit=1)[0].strip()
+        if not declaration or declaration.startswith("#"):
+            continue
+        try:
+            requirement = Requirement(declaration)
+        except InvalidRequirement:
+            skipped += 1
+            continue
+        if requirement.marker and not requirement.marker.evaluate():
+            continue
+        if requirement.url or requirement.extras:
+            skipped += 1
+            continue
+
+        checked += 1
+        try:
+            installed = metadata.version(requirement.name)
+            if not requirement.specifier.contains(installed, prereleases=True):
+                conflicts.append(requirement.name)
+        except metadata.PackageNotFoundError:
+            missing.append(requirement.name)
+        except InvalidVersion:
+            conflicts.append(requirement.name)
+    details.update({
+        "Direct requirements checked": checked,
+        "Missing packages": len(missing), "Packages outside required versions": len(conflicts),
+        "Requirements not checked": skipped,
+    })
+    if missing:
+        details["Example missing packages"] = ", ".join(missing[:4])
+    if conflicts:
+        details["Example version mismatches"] = ", ".join(conflicts[:4])
+    return Finding("Compared the serving Python environment with its direct requirements.",
+                   details, "attention" if missing or conflicts or skipped or not in_venv else "ok")
 
 
 def node() -> Finding:
     tools = ("node", "npm")
     executables = ("node.exe", "npm.cmd") if platform.system() == "Windows" else tools
     paths = {name: shutil.which(executable) for name, executable in zip(tools, executables)}
-    versions = {name: command(path, "--version") if path else "Not found"
-                for name, path in paths.items()}
-    return Finding("Checked the installed Node.js and npm versions.", versions,
-                   "ok" if all(paths.values()) else "unavailable")
+    details = {name: command(path, "--version") if path else "Not found"
+               for name, path in paths.items()}
+    manifest = PROJECT / "package.json"
+    if not manifest.is_file():
+        return Finding("Checked Node.js and npm versions. The project has no package.json.",
+                       details, "ok" if all(paths.values()) else "unavailable")
+
+    try:
+        package = node_metadata(manifest)
+        dependencies = package.get("dependencies", {})
+        optional = package.get("optionalDependencies", {})
+        if not isinstance(dependencies, dict) or not isinstance(optional, dict):
+            raise ValueError("Invalid dependency map")
+        required = sorted(dependencies.keys() - optional.keys())
+        if any(not re.fullmatch(r"(?:@[\w~-][\w.~-]*/)?[\w~-][\w.~-]*", name, re.ASCII)
+               or not isinstance(dependencies[name], str) for name in required):
+            raise ValueError("Invalid package declaration")
+    except (OSError, ValueError):
+        return Finding("The project's package.json could not be read or validated.", details, "attention")
+
+    missing = [name for name in required if not (PROJECT / "node_modules" / name / "package.json").is_file()]
+    details["Direct runtime packages checked"] = len(required)
+    details["Missing direct runtime packages"] = len(missing)
+    if missing:
+        details["Example missing runtime packages"] = ", ".join(missing[:4])
+
+    lock = PROJECT / "package-lock.json"
+    lock_invalid = False
+    if lock.is_file():
+        try:
+            lockfile = node_metadata(lock)
+            format_version = lockfile.get("lockfileVersion")
+            if type(format_version) is not int or format_version < 1:
+                raise ValueError("Invalid lockfile version")
+            if format_version in {2, 3} and not isinstance(lockfile.get("packages"), dict):
+                raise ValueError("Missing lockfile package map")
+        except (OSError, ValueError):
+            lock_invalid = True
+        details["npm lockfile"] = "Unreadable or invalid" if lock_invalid else "Readable"
+    else:
+        details["npm lockfile"] = "Not present"
+    status = "attention" if missing or lock_invalid else ("ok" if all(paths.values()) else "unavailable")
+    return Finding("Checked Node.js tooling, direct runtime packages and npm lockfile readability.", details, status)
+
+
+def node_metadata(path: Path) -> dict:
+    with path.open("r", encoding="utf-8-sig") as file:
+        data = json.load(file)
+    if not isinstance(data, dict):
+        raise ValueError("Expected a JSON object")
+    return data
 
 
 def database() -> Finding:
@@ -254,7 +379,21 @@ def docker() -> Finding:
         except CheckUnavailable:
             continue
         if reply == "OK":
-            return Finding("The local Docker engine responded.", {"Docker CLI installed": bool(cli)})
+            details = {"Docker CLI installed": bool(cli)}
+            if cli:
+                try:
+                    output = command(cli, "--host", f"unix://{location}", "container", "ls", "--all",
+                                     "--format", "{{.State}}", timeout=3)
+                except (CheckUnavailable, OSError, subprocess.TimeoutExpired):
+                    details["Container states"] = "Unavailable"
+                else:
+                    states = output.lower().splitlines()
+                    details.update({
+                        "Running containers": states.count("running"),
+                        "Exited containers": states.count("exited"),
+                        "Dead containers": states.count("dead"),
+                    })
+            return Finding("The local Docker engine responded.", details)
     return Finding("No local Docker engine responded.", {"Docker CLI installed": bool(cli)}, "unavailable")
 
 
@@ -264,6 +403,7 @@ CHECKS = {
     "memory": Check(22, "RAM", memory),
     "disk": Check(23, "Disk space", disk),
     "network": Check(24, "Network routes", network),
+    "connectivity": Check(24, "Wi-Fi & Internet", connectivity),
     "dns": Check(25, "DNS lookup", dns),
     "ports": Check(26, "TCP port usage", ports),
     "processes": Check(27, "Processes", processes),
@@ -293,6 +433,7 @@ class DiagnosticRequest(BaseModel):
 
     check: Annotated[str, Field(min_length=1, max_length=32)]
     port: Annotated[int, Field(strict=True, ge=1, le=65535)] | None = None
+    probe_internet: Annotated[bool, Field(strict=True)] = False
 
 
 router = APIRouter(prefix="/diagnostics", tags=["diagnostics"])
@@ -324,12 +465,27 @@ def run_diagnostic(request: Request, response: Response, body: DiagnosticRequest
         raise HTTPException(422, "Choose a diagnostic from the list.")
     if body.port is not None and body.check != "ports":
         raise HTTPException(422, "The port field applies only to TCP port usage.")
+    if body.probe_internet and body.check != "connectivity":
+        raise HTTPException(422, "The internet probe applies only to Wi-Fi & Internet.")
+    finding, local_details = collect_reading(body, check)
+    response.headers["Cache-Control"] = "no-store"
+    result = {"check": body.check, "feature": check.feature, "label": check.label, "finding": finding,
+              "snapshot": sign_finding(body.check, finding, port=body.port)}
+    if local_details is not None:
+        result["local_details"] = local_details
+    return result
+
+
+def collect_reading(body: DiagnosticRequest, check: Check) -> tuple[Finding, dict[str, str] | None]:
     if not CHECK_SLOTS.acquire(blocking=False):
         raise HTTPException(429, "Other diagnostics are running. Try again in a moment.")
+    local_details = None
     try:
         system = platform.system()
         if system not in {"Darwin", "Windows"}:
             finding = Finding("Diagnostics support macOS and Windows.", status="unavailable")
+        elif body.check == "connectivity":
+            finding, local_details = connectivity(body.probe_internet)
         else:
             collect = WINDOWS_CHECKS.get(body.check, check.run) if system == "Windows" else check.run
             finding = collect(body.port) if body.check == "ports" else collect()
@@ -341,5 +497,4 @@ def run_diagnostic(request: Request, response: Response, body: DiagnosticRequest
         finding = Finding("The local tool or its measurements are unavailable.", status="unavailable")
     finally:
         CHECK_SLOTS.release()
-    response.headers["Cache-Control"] = "no-store"
-    return {"check": body.check, "feature": check.feature, "label": check.label, "finding": finding}
+    return finding, local_details

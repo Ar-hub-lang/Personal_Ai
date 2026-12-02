@@ -4,8 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Personal AI</title>
-  <link rel="stylesheet" href="/assets/styles.css?v=diagnostics">
-  <script src="/assets/app.js?v=diagnostics" defer></script>
+  <link rel="stylesheet" href="/assets/styles.css?v=week8">
+  <script src="/assets/app.js?v=network-repair" defer></script>
+  <script src="/assets/repairs.js?v=python-repair" defer></script>
+  <script src="/assets/macos-repair-demo.js?v=approval-preview" defer></script>
+  <script src="/assets/finder-repair.js?v=stored-preference" defer></script>
+  <script src="/assets/port-repair.js?v=python-repair" defer></script>
+  <script src="/assets/python-dependency-repair.js" defer></script>
+  <script src="/assets/sample-repairs.js" defer></script>
+  <script src="/assets/repair-policy.js?v=network-risk" defer></script>
+  <script src="/assets/network-repairs.js?v=dns-details" defer></script>
+  <script src="/assets/workspace.js?v=week8-health" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -20,7 +29,10 @@
     <nav class="modes" aria-label="Assistant mode">
       <button id="chat-mode" type="button" aria-pressed="true" aria-controls="chat">Chat</button>
       <button id="voice-mode" type="button" aria-pressed="false" aria-controls="voice">Voice</button>
+      <button id="dashboard-mode" type="button" aria-pressed="false" aria-controls="dashboard" hidden>Dashboard</button>
       <button id="diagnostics-mode" type="button" aria-pressed="false" aria-controls="diagnostics" hidden>Diagnostics</button>
+      <button id="resolution-mode" type="button" aria-pressed="false" aria-controls="resolution" hidden>Resolution</button>
+      <button id="history-mode" type="button" aria-pressed="false" aria-controls="history" hidden>History</button>
     </nav>
 
     <div class="support-settings">
@@ -30,6 +42,7 @@
         <option value="qwen3:4b">Qwen3 4B</option>
         <option value="qwen3:1.7b">Qwen3 1.7B</option>
       </select>
+      <button id="refresh-models" class="secondary" type="button" hidden>Refresh models</button>
       <span id="model-status" role="status"></span>
     </div>
     <div id="pdf-scope-control" class="support-settings pdf-scope" hidden>
@@ -62,7 +75,12 @@
         </form>
         <p id="knowledge-status" class="status" role="status"></p>
       </details>
-      <ul id="knowledge-list" aria-label="Indexed guides" hidden></ul>
+      <div id="knowledge-catalog" hidden>
+        <label for="knowledge-filter">Find a guide</label>
+        <input id="knowledge-filter" type="search" placeholder="Filter by title or URL" autocomplete="off">
+        <p id="knowledge-filter-status" class="status" role="status"></p>
+        <ul id="knowledge-list" aria-label="Indexed guides"></ul>
+      </div>
     </aside>
 
     <div class="discussion">
@@ -118,9 +136,59 @@
       </div>
     </section>
 
+    <section id="dashboard" class="panel overview-panel" aria-labelledby="dashboard-title" hidden>
+      <div class="overview-header">
+        <div>
+          <h1 id="dashboard-title">System health</h1>
+          <p>Readings from the computer hosting IT Support.</p>
+        </div>
+        <button id="dashboard-refresh" class="secondary" type="button">Refresh readings</button>
+      </div>
+      <div class="health-grid" aria-label="System readings">
+        <article class="health-card" data-health-check="cpu">
+          <h2>CPU</h2><p class="health-value">—</p><p class="health-detail">Processor usage</p>
+          <button class="secondary" type="button" data-open-check="cpu">CPU details</button>
+        </article>
+        <article class="health-card" data-health-check="memory">
+          <h2>Memory</h2><p class="health-value">—</p><p class="health-detail">Available memory estimate</p>
+          <button class="secondary" type="button" data-open-check="memory">Memory details</button>
+        </article>
+        <article class="health-card" data-health-check="disk">
+          <h2>Disk space</h2><p class="health-value">—</p><p class="health-detail">IT Support volume</p>
+          <button class="secondary" type="button" data-open-check="disk">Disk details</button>
+        </article>
+        <article class="health-card" data-health-check="connectivity">
+          <h2>Local network</h2><p class="health-value">—</p><p class="health-detail">Adapter and default route</p>
+          <button class="secondary" type="button" data-open-check="connectivity">Network details</button>
+        </article>
+      </div>
+      <div class="overview-footer">
+        <label class="diagnostic-checkbox"><input id="dashboard-live" type="checkbox"> Refresh every 15 seconds</label>
+        <p id="dashboard-status" class="status" role="status"></p>
+      </div>
+    </section>
+
+    <section id="history" class="panel overview-panel" aria-labelledby="history-title" hidden>
+      <div class="overview-header">
+        <h1 id="history-title">Troubleshooting history</h1>
+        <button id="history-refresh" class="secondary" type="button">Refresh history</button>
+      </div>
+      <div class="overview-footer">
+        <label for="history-filter">Show <select id="history-filter">
+          <option value="all">All activity</option>
+          <option value="diagnostic">Checks in this tab</option>
+          <option value="case">Saved cases</option>
+          <option value="repair">Repair events</option>
+        </select></label>
+        <a href="/resolution/experience/export" download>Download saved cases</a>
+      </div>
+      <p id="history-status" class="status" role="status"></p>
+      <ul id="history-entries" class="history-entries"></ul>
+    </section>
+
     <section id="diagnostics" class="panel diagnostic-panel" aria-labelledby="diagnostics-title" hidden>
       <h1 id="diagnostics-title">System diagnostics</h1>
-      <p>Run a read-only check on the computer hosting IT Support. The DNS check looks up example.com.</p>
+      <p>Run a read-only check on the computer hosting IT Support.</p>
       <form id="diagnostic-form" class="diagnostic-form">
         <label for="diagnostic-check">Check
           <select id="diagnostic-check" required disabled></select>
@@ -128,8 +196,14 @@
         <label id="diagnostic-port-field" for="diagnostic-port" hidden>TCP port (optional)
           <input id="diagnostic-port" type="number" min="1" max="65535" step="1" inputmode="numeric" placeholder="App and Ollama ports">
         </label>
+        <div id="diagnostic-internet-field" hidden>
+          <label class="diagnostic-checkbox" for="diagnostic-probe">
+            <input id="diagnostic-probe" type="checkbox"> Test DNS lookup and HTTPS at example.com
+          </label>
+        </div>
         <button id="run-diagnostic" class="primary" type="submit" disabled>Run check</button>
       </form>
+      <p id="diagnostic-scope-hint" class="diagnostic-hint" hidden></p>
       <p id="diagnostic-status" class="status" role="status"></p>
       <div id="diagnostic-result" class="diagnostic-result" hidden>
         <div class="diagnostic-heading">
@@ -137,7 +211,417 @@
           <span id="diagnostic-finding-state"></span>
         </div>
         <p id="diagnostic-summary"></p>
+        <p class="reading-time">Measured <time id="diagnostic-measured-at"></time></p>
         <dl id="diagnostic-details"></dl>
+        <details id="diagnostic-local" class="diagnostic-local" hidden>
+          <summary>Show local IP, MAC, gateway, and DNS addresses</summary>
+          <p>These addresses are visible here and excluded from the Qwen explanation.</p>
+          <dl id="diagnostic-local-details"></dl>
+        </details>
+        <p id="diagnostic-probe-help" class="diagnostic-hint" hidden>
+          To check name resolution and internet reachability, select the DNS lookup and HTTPS checkbox and run again.
+        </p>
+        <div class="diagnostic-actions">
+          <button id="explain-diagnostic" class="secondary" type="button" disabled>Explain with Qwen</button>
+          <button id="resolve-diagnostic" class="primary" type="button" hidden>Troubleshoot</button>
+        </div>
+        <div id="diagnostic-explanation" class="diagnostic-explanation" aria-live="polite" hidden>
+          <h3>Qwen explanation</h3>
+          <p id="diagnostic-interpretation"></p>
+          <div id="diagnostic-cause-section" hidden>
+            <h4>Possible cause</h4>
+            <p id="diagnostic-cause"></p>
+          </div>
+          <div id="diagnostic-next-section" hidden>
+            <h4>Next check</h4>
+            <p id="diagnostic-next-check"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="resolution" class="panel resolution-panel" aria-labelledby="resolution-title" hidden>
+      <h1 id="resolution-title">Resolution</h1>
+      <div class="resolution-switch" aria-label="Resolution options" role="group">
+        <button id="resolution-guided-mode" type="button" aria-pressed="true" aria-controls="resolution-guided">
+          <strong>Guided troubleshooting</strong>
+          <span>Run checks and follow steps yourself.</span>
+        </button>
+        <button id="resolution-repairs-mode" type="button" aria-pressed="false" aria-controls="resolution-repairs">
+          <strong>Automatic repairs</strong>
+          <span>Review and approve a fix the app can apply.</span>
+        </button>
+      </div>
+      <div id="resolution-guided" role="region" aria-labelledby="resolution-guided-mode">
+        <fieldset id="resolution-guide-picker" class="resolution-guide-picker">
+          <legend>Guided issues</legend>
+          <div id="resolution-guide-shortcuts" class="resolution-buttons"></div>
+          <p id="resolution-guide-status" class="status" role="status"></p>
+          <button id="resolution-guide-retry" class="secondary" type="button" hidden>Retry loading guides</button>
+        </fieldset>
+        <form id="resolution-classification" class="resolution-classification">
+          <label for="resolution-description">Describe the issue</label>
+          <div class="resolution-classification-input">
+            <input id="resolution-description" type="text" minlength="3" maxlength="500" autocomplete="off" aria-describedby="resolution-description-help" placeholder="My print job is stuck in the queue" required>
+            <button id="resolution-classify" class="secondary" type="submit">Find issue</button>
+          </div>
+          <p id="resolution-description-help">Describe what happened and leave out passwords or verification codes.</p>
+        </form>
+        <div id="resolution-clarification" class="resolution-clarification" hidden>
+          <p id="resolution-question" role="status"></p>
+          <div id="resolution-choices" class="resolution-buttons"></div>
+        </div>
+        <form id="resolution-form" class="resolution-actions">
+          <div class="resolution-fields">
+            <label for="resolution-workflow">IT issue
+              <select id="resolution-workflow">
+                <option value="network">Wi-Fi &amp; Internet</option>
+                <option value="check:slow-computer">Slow computer</option>
+                <optgroup id="resolution-guides" label="Guided issues" hidden></optgroup>
+                <optgroup id="resolution-checks" label="Diagnostic checks"></optgroup>
+              </select>
+            </label>
+            <label id="resolution-symptom-field" for="resolution-symptom" hidden>Symptom
+              <select id="resolution-symptom" disabled></select>
+            </label>
+            <label id="resolution-port-field" for="resolution-port" hidden>TCP port (optional)
+              <input id="resolution-port" type="number" min="1" max="65535" step="1" inputmode="numeric" placeholder="App and Ollama ports">
+            </label>
+          </div>
+          <div id="resolution-probe-field">
+            <label class="diagnostic-checkbox" for="resolution-probe">
+              <input id="resolution-probe" type="checkbox"> <span id="resolution-probe-label">Test DNS and HTTPS at example.com</span>
+            </label>
+          </div>
+          <div class="resolution-buttons">
+            <button id="run-resolution" class="primary" type="submit">Run network check</button>
+            <button id="verify-resolution" class="secondary" type="button" hidden>Verify connection</button>
+          </div>
+        </form>
+        <p id="resolution-status" class="status" role="status"></p>
+        <details id="resolution-history" class="resolution-followup">
+          <summary>Saved case history</summary>
+          <p id="resolution-history-status" class="status" role="status"></p>
+          <ul id="resolution-history-list"></ul>
+          <a href="/resolution/experience/export" download>Download case dataset</a>
+        </details>
+
+        <div id="resolution-result" class="resolution-result" hidden>
+          <div class="resolution-assessment">
+            <div class="diagnostic-heading">
+              <h2 id="resolution-stage"></h2>
+              <span id="resolution-state"></span>
+            </div>
+            <p id="resolution-summary"></p>
+            <p id="resolution-cause" hidden></p>
+            <details id="resolution-evidence" class="diagnostic-local" hidden>
+              <summary id="resolution-evidence-label">What was measured</summary>
+              <dl id="resolution-evidence-details" class="measurement-list"></dl>
+              <button id="resolution-open-diagnostics" class="secondary" type="button" hidden>Open in Diagnostics</button>
+            </details>
+          </div>
+
+          <form id="resolution-refine" class="resolution-followup" hidden>
+            <h2>Narrow down the cause</h2>
+            <label for="resolution-observation" id="resolution-observation-label"></label>
+            <div class="resolution-classification-input">
+              <select id="resolution-observation" required></select>
+              <button id="resolution-refine-button" class="secondary" type="submit">Update steps</button>
+            </div>
+          </form>
+
+          <section id="resolution-steps-section" class="resolution-steps" aria-labelledby="resolution-steps-title" hidden>
+            <h2 id="resolution-steps-title">Steps to try</h2>
+            <p id="resolution-experience-note" hidden></p>
+            <ol id="resolution-steps"></ol>
+          </section>
+
+          <section id="resolution-manual" class="resolution-followup" aria-labelledby="resolution-manual-title" hidden>
+            <h2 id="resolution-manual-title">Verify the result</h2>
+            <p id="resolution-manual-instruction"></p>
+            <div id="resolution-feedback-options" class="resolution-feedback-options" hidden>
+              <label class="diagnostic-checkbox">
+                <input id="resolution-save-outcome" type="checkbox">
+                Save this outcome locally
+              </label>
+              <label id="resolution-attempted-step-field" for="resolution-attempted-step" hidden>
+                Step you tried
+                <select id="resolution-attempted-step"></select>
+              </label>
+            </div>
+            <div class="resolution-buttons">
+              <button id="resolution-worked" class="secondary" type="button">It worked</button>
+              <button id="resolution-still-failing" class="secondary" type="button">Still failing</button>
+            </div>
+          </section>
+
+          <section id="resolution-verification" class="resolution-followup" aria-labelledby="resolution-verification-title" aria-live="polite" hidden>
+            <div class="diagnostic-heading">
+              <h2 id="resolution-verification-title"></h2>
+            </div>
+            <p id="resolution-verification-message"></p>
+            <dl id="resolution-comparison" class="measurement-list"></dl>
+            <div id="resolution-differences" class="measurement-table" hidden>
+              <table>
+                <caption class="visually-hidden">Before and after measurements</caption>
+                <thead><tr><th scope="col">Measurement</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
+                <tbody id="resolution-differences-body"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <p id="resolution-escalation" hidden></p>
+        </div>
+      </div>
+
+      <div id="resolution-repairs" class="repair-list" role="region" aria-labelledby="resolution-repairs-mode" hidden>
+        <section class="repair-panel approval-overview" aria-labelledby="approval-overview-title">
+          <h2 id="approval-overview-title">Repair approvals</h2>
+          <p id="approval-overview-status" role="status">Select a repair to review what it changes before approving it.</p>
+          <div id="approval-overview-actions" class="resolution-buttons"></div>
+        </section>
+        <nav class="repair-links" aria-label="Jump to a repair">
+          <a href="#network-wifi-repair">Wi-Fi power</a>
+          <a href="#network-dns-repair">Wi-Fi DNS settings</a>
+          <a href="#finder-extensions-repair">Finder file extensions</a>
+          <a href="#port-repair">TCP port</a>
+          <a href="#python-dependency-repair">Python dependency</a>
+          <a href="#sqlite-repair">SQLite backup</a>
+          <a href="#dns-repair">DNS test fixture</a>
+          <a href="#ollama-repair">Start Ollama</a>
+          <a href="#mac-repair-demo">macOS setting test</a>
+        </nav>
+        <details class="repair-panel repair-coverage">
+          <summary id="repair-coverage-summary">Repair coverage</summary>
+          <p id="repair-coverage-feedback" role="status" class="status"></p>
+          <div class="measurement-table" id="repair-coverage-table" hidden>
+            <table>
+              <thead><tr><th scope="col">Diagnostic field</th><th scope="col">Coverage</th><th scope="col">Open</th></tr></thead>
+              <tbody id="repair-coverage-fields"></tbody>
+            </table>
+          </div>
+        </details>
+        <details id="repair-controls" class="repair-panel repair-coverage">
+          <summary>Repair policy and audit history</summary>
+          <p id="repair-policy-status" class="status" role="status"></p>
+          <div class="measurement-table" id="repair-policy-table" hidden>
+            <table>
+              <thead><tr><th scope="col">Allowed action</th><th scope="col">Risk and scope</th><th scope="col">Undo</th></tr></thead>
+              <tbody id="repair-policy-actions"></tbody>
+            </table>
+          </div>
+          <h3>Recent repair events</h3>
+          <p id="repair-audit-status" class="status" role="status"></p>
+          <ul id="repair-audit-list"></ul>
+        </details>
+        <div id="network-repairs" class="repair-list"></div>
+        <template id="network-repair-template">
+          <section class="repair-panel">
+            <div class="repair-heading"><h2></h2><span class="repair-indicator">Check needed</span></div>
+            <p class="network-repair-description"></p>
+            <p class="repair-state"></p>
+            <dl class="measurement-list dns-settings-details" hidden></dl>
+            <div class="resolution-buttons">
+              <button data-action="check" class="secondary" type="button">Check setting</button>
+              <button data-action="lookup" class="secondary" type="button" hidden>Test DNS lookup at example.com</button>
+              <button data-action="review" class="primary" type="button" hidden>Review change</button>
+              <button data-action="undo" class="secondary" type="button" hidden>Review undo</button>
+            </div>
+            <section class="repair-approval" hidden>
+              <h3></h3>
+              <dl class="measurement-list"></dl>
+              <div class="resolution-buttons">
+                <button data-action="approve" class="primary" type="button">Approve change</button>
+                <button data-action="cancel" class="secondary" type="button">Cancel</button>
+              </div>
+            </section>
+            <p class="status" role="status"></p>
+            <p class="status dns-lookup-result" role="status" hidden></p>
+            <dl class="measurement-list dns-lookup-details" hidden></dl>
+          </section>
+        </template>
+        <section id="finder-extensions-repair" class="repair-panel" aria-labelledby="finder-repair-title">
+          <div class="repair-heading">
+            <h2 id="finder-repair-title">Finder file extensions</h2>
+            <span id="finder-repair-indicator" class="repair-indicator">Checking…</span>
+          </div>
+          <p>Show file extensions for the current Mac user.</p>
+          <div class="resolution-buttons">
+            <button id="finder-repair-check" class="secondary" type="button">Check setting</button>
+            <button id="finder-repair-review" class="primary" type="button" hidden>Review change</button>
+            <button id="finder-repair-undo" class="secondary" type="button" hidden>Review undo</button>
+          </div>
+          <section id="finder-repair-approval" class="repair-approval" aria-labelledby="finder-repair-approval-title" hidden>
+            <h3 id="finder-repair-approval-title"></h3>
+            <p id="finder-repair-recommendation" hidden></p>
+            <dl id="finder-repair-preview" class="measurement-list"></dl>
+            <div class="resolution-buttons">
+              <button id="finder-repair-approve" class="primary" type="button">Approve change</button>
+              <button id="finder-repair-cancel" class="secondary" type="button">Cancel</button>
+            </div>
+          </section>
+          <p id="finder-repair-status" class="status" role="status"></p>
+          <details id="finder-repair-refresh-help" class="repair-help" hidden>
+            <summary>Finder still shows the old value</summary>
+            <p>Finish any file copies or moves in Finder. Press <strong>Option + Command + Esc</strong>, select
+              <strong>Finder</strong>, and click <strong>Relaunch</strong>. Then check <strong>Finder Settings → Advanced</strong>.</p>
+          </details>
+        </section>
+
+        <section id="port-repair" class="repair-panel" aria-labelledby="port-repair-title">
+          <div class="repair-heading">
+            <h2 id="port-repair-title">TCP port conflict</h2>
+            <span id="port-repair-indicator" class="repair-indicator">Checking…</span>
+          </div>
+          <p id="port-repair-state" class="repair-state"></p>
+          <ol id="port-repair-flow" class="repair-flow" aria-label="TCP repair progress" hidden>
+            <li id="port-flow-cause"><h3>Conflict</h3><p></p></li>
+            <li id="port-flow-action"><h3>Repair action</h3><p></p></li>
+            <li id="port-flow-result"><h3>Verification</h3><p></p></li>
+          </ol>
+          <div class="resolution-buttons">
+            <button id="port-repair-seed" class="primary" type="button" hidden>Create test conflict</button>
+            <button id="port-repair-preview" class="primary" type="button" hidden>Repair automatically</button>
+            <button id="port-repair-undo" class="secondary" type="button" hidden>Undo repair</button>
+            <button id="port-repair-check" class="secondary" type="button" hidden>Check port</button>
+            <button id="port-repair-reset" class="secondary" type="button" hidden>Clean up test</button>
+          </div>
+          <section id="port-repair-approval" class="repair-approval" aria-labelledby="port-repair-approval-title" hidden>
+            <h3 id="port-repair-approval-title">Approve releasing the port</h3>
+            <p>Approve stopping the app-owned listener shown above. Undo starts it again on the same port if the port is free.</p>
+            <div class="resolution-buttons">
+              <button id="port-repair-approve" class="primary" type="button">Approve and free port</button>
+              <button id="port-repair-cancel" class="secondary" type="button">Cancel</button>
+            </div>
+          </section>
+          <p id="port-repair-feedback" class="status" role="status"></p>
+        </section>
+
+        <section id="python-dependency-repair" class="repair-panel" aria-labelledby="python-dependency-title">
+          <div class="repair-heading">
+            <h2 id="python-dependency-title">Missing Python dependency</h2>
+            <span id="python-dependency-indicator" class="repair-indicator">Checking…</span>
+          </div>
+          <p id="python-dependency-state" class="repair-state"></p>
+          <ol id="python-dependency-flow" class="repair-flow" aria-label="Python dependency repair progress" hidden>
+            <li id="python-dependency-cause"><h3>Dependency</h3><p></p></li>
+            <li id="python-dependency-action"><h3>Repair action</h3><p></p></li>
+            <li id="python-dependency-result"><h3>Verification</h3><p></p></li>
+          </ol>
+          <div class="resolution-buttons">
+            <button id="python-dependency-seed" class="primary" type="button" hidden>Create test environment</button>
+            <button id="python-dependency-preview" class="primary" type="button" hidden>Repair automatically</button>
+            <button id="python-dependency-undo" class="secondary" type="button" hidden>Undo repair</button>
+            <button id="python-dependency-reset" class="secondary" type="button" hidden>Clean up test</button>
+          </div>
+          <section id="python-dependency-approval" class="repair-approval"
+                   aria-labelledby="python-dependency-approval-title" hidden>
+            <h3 id="python-dependency-approval-title">Approve the offline test install</h3>
+            <p>The app will install its sample package in a separate test environment. Undo switches back to the original test environment.</p>
+            <div class="resolution-buttons">
+              <button id="python-dependency-approve" class="primary" type="button">Approve and install</button>
+              <button id="python-dependency-cancel" class="secondary" type="button">Cancel</button>
+            </div>
+          </section>
+          <p id="python-dependency-feedback" class="status" role="status"></p>
+        </section>
+
+        <div id="sample-repairs" class="repair-list"></div>
+        <template id="sample-repair-template">
+          <section class="repair-panel">
+            <div class="repair-heading">
+              <h2></h2>
+              <span class="repair-indicator">Checking…</span>
+            </div>
+            <p class="repair-state"></p>
+            <ol class="repair-flow" aria-label="Repair progress" hidden>
+              <li data-stage="fault"><h3>Fault</h3><p></p></li>
+              <li data-stage="action"><h3>Repair action</h3><p></p></li>
+              <li data-stage="verification"><h3>Verification</h3><p></p></li>
+            </ol>
+            <div class="resolution-buttons">
+              <button data-action="seed" class="primary" type="button" hidden>Create test fault</button>
+              <button data-action="preview" class="primary" type="button" hidden>Repair automatically</button>
+              <button data-action="undo" class="secondary" type="button" hidden>Undo repair</button>
+              <button data-action="reset" class="secondary" type="button" hidden>Clean up test</button>
+            </div>
+            <section class="repair-approval" hidden>
+              <h3>Approve this test repair</h3>
+              <p></p>
+              <div class="resolution-buttons">
+                <button data-action="approve" class="primary" type="button">Approve and repair</button>
+                <button data-action="cancel" class="secondary" type="button">Cancel</button>
+              </div>
+            </section>
+            <p class="status" role="status"></p>
+          </section>
+        </template>
+
+        <section id="ollama-repair" class="repair-panel" aria-labelledby="ollama-repair-title">
+          <div class="repair-heading">
+            <h2 id="ollama-repair-title">Start Ollama</h2>
+            <span id="ollama-indicator" class="repair-indicator">Checking…</span>
+          </div>
+          <p>Restore the local model service if it has stopped.</p>
+          <p id="ollama-state" class="repair-state" role="status"></p>
+          <div class="resolution-buttons">
+            <button id="ollama-check" class="secondary" type="button">Check availability</button>
+            <button id="ollama-preview" class="primary" type="button" hidden>Review repair</button>
+            <button id="ollama-undo" class="secondary" type="button" hidden>Review undo</button>
+          </div>
+          <section id="ollama-approval" class="repair-approval" aria-labelledby="ollama-approval-title" hidden>
+            <h3 id="ollama-approval-title"></h3>
+            <dl id="ollama-approval-details" class="measurement-list"></dl>
+            <div class="resolution-buttons">
+              <button id="ollama-approve" class="primary" type="button">Approve and start</button>
+              <button id="ollama-cancel" class="secondary" type="button">Cancel</button>
+            </div>
+          </section>
+          <p id="ollama-action-status" class="status" role="status"></p>
+          <div id="ollama-repair-result" class="repair-result" aria-live="polite" hidden>
+            <h3 id="ollama-result-title"></h3>
+            <dl id="ollama-results" class="measurement-list"></dl>
+          </div>
+          <details class="repair-help">
+            <summary>How to test this repair</summary>
+            <p>Open the test app on port 8001 with its own Ollama port, then find this card. Look for <strong>Stopped</strong>, approve the start, and verify that Ollama responds. Use <strong>Review undo</strong> to stop the test instance.</p>
+          </details>
+        </section>
+
+        <section id="mac-repair-demo" class="repair-panel" aria-labelledby="mac-repair-title">
+          <div class="repair-heading">
+            <h2 id="mac-repair-title">macOS setting test</h2>
+            <span id="mac-demo-indicator" class="repair-indicator">Checking…</span>
+          </div>
+          <p>Practice a repair with one test preference owned by this app.</p>
+          <p id="mac-demo-state" class="repair-state" role="status"></p>
+          <div class="resolution-buttons">
+            <button id="mac-demo-seed" class="primary" type="button" hidden>Create test issue</button>
+            <button id="mac-demo-repair" class="primary" type="button" hidden>Review repair</button>
+            <button id="mac-demo-undo" class="secondary" type="button" hidden>Undo test repair</button>
+            <button id="mac-demo-reset" class="secondary" type="button" hidden>Clean up test setting</button>
+          </div>
+          <section id="mac-demo-approval" class="repair-approval" aria-labelledby="mac-demo-approval-title" hidden>
+            <h3 id="mac-demo-approval-title">Approve the test preference change</h3>
+            <p id="mac-demo-recommendation"></p>
+            <dl id="mac-demo-approval-details" class="measurement-list"></dl>
+            <div class="resolution-buttons">
+              <button id="mac-demo-approve" class="primary" type="button">Approve and repair</button>
+              <button id="mac-demo-cancel" class="secondary" type="button">Cancel</button>
+            </div>
+          </section>
+          <p id="mac-demo-feedback" class="status" role="status"></p>
+          <dl id="mac-demo-result" class="measurement-list repair-measurements"></dl>
+          <details class="repair-help">
+            <summary>Manual test checklist</summary>
+            <ol>
+              <li>Create the test issue and check that the value is <strong>Off</strong>.</li>
+              <li>Click <strong>Review repair</strong>. Check the target and the change, then select <strong>Approve and repair</strong>.</li>
+              <li>Look for <strong>Verified</strong> and compare <strong>Before: Off</strong> with <strong>After: On</strong>.</li>
+              <li>Undo the repair, then clean up the test setting.</li>
+            </ol>
+          </details>
+        </section>
       </div>
     </section>
     </div>

@@ -5,3 +5,4 @@ httpx==0.28.1
 torch==2.15.0
 numpy==2.5.5
 pypdf==7.1.1
+packaging==26.3

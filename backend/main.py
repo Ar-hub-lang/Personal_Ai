@@ -6,7 +6,7 @@ import os
 import re
 import sqlite3
 import subprocess
-from contextlib import suppress
+from contextlib import AsyncExitStack, asynccontextmanager, suppress
 from contextvars import ContextVar
 from datetime import date
 from pathlib import Path
@@ -18,11 +18,17 @@ from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, StrictInt, StringConstraints
+from pydantic import BaseModel, ConfigDict, StrictInt, StringConstraints
 
-from backend.diagnostics import router as diagnostics_router
+from backend import diagnostics, finder_repair, macos_repair_demo, network_repair, port_repair, python_dependency_repair, repairs, resolution, sample_repairs
+from backend.diagnostic_explanations import (
+    DiagnosticAdvice, DiagnosticExplanation, INSTRUCTIONS as DIAGNOSTIC_INSTRUCTIONS,
+    NEXT_CHECKS, SNAPSHOT_LIMIT, explain_prompt, is_complete_sentence, measured_interpretation, read_finding,
+)
 from backend.document_language import normalize_question
-from backend.evidence_precision import focus_excerpts, metric_supported, requested_metric, verified_brief
+from backend.evidence_precision import (
+    focus_excerpts, metric_supported, recover_fact_citation, requested_metric, verified_brief,
+)
 from backend.document_intake import index_document
 from backend.website_intake import read_website, validate_url
 from backend.local_settings import OLLAMA_URL
@@ -142,8 +148,26 @@ VOICE_NAME_SAVE = re.compile(r"remember voice name(?: for (family|friends|contac
 VOICE_NAME_LIST = re.compile(r"list voice names(?: for (family|friends|contacts))?")
 VoiceCategory = Literal["auto", "family", "friends", "contacts"]
 
-app = FastAPI()
-app.include_router(diagnostics_router)
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    async with AsyncExitStack() as cleanup:
+        for manager in (repairs.manager, port_repair.manager, python_dependency_repair.manager,
+                        *sample_repairs.managers.values()):
+            cleanup.push_async_callback(run_in_threadpool, manager.close)
+        yield
+
+
+app = FastAPI(lifespan=lifespan)
+app.include_router(diagnostics.router)
+app.include_router(resolution.router)
+app.include_router(repairs.router)
+app.include_router(repairs.policy_router)
+app.include_router(macos_repair_demo.router)
+app.include_router(finder_repair.router)
+app.include_router(network_repair.router)
+app.include_router(port_repair.router)
+app.include_router(python_dependency_repair.router)
+app.include_router(sample_repairs.router)
 frontend = Path(__file__).resolve().parents[1] / "frontend"
 app.mount("/assets", StaticFiles(directory=frontend), name="assets")
 
@@ -230,6 +254,150 @@ async def model_status():
         installed = set()
     return {"default": CHAT_MODEL, "backup": BACKUP_MODEL,
             "models": [model for model in ("qwen3:4b", BACKUP_MODEL) if model in installed]}
+
+
+async def qwen_selected_setting_repair(action: str, prompt: str) -> bool:
+    schema = {
+        "type": "object", "properties": {"action": {"enum": [action, "leave-unchanged"]}},
+        "required": ["action"], "additionalProperties": False,
+    }
+    reply = await asyncio.wait_for(ask_ollama(
+        prompt,
+        f"Choose {action} if measured and expected values differ. Otherwise choose leave-unchanged. "
+        "Return the action as JSON. Do not return commands.",
+        response_format=schema,
+    ), timeout=20)
+    choice = json.loads(reply)
+    if choice not in ({"action": action}, {"action": "leave-unchanged"}):
+        raise ValueError("Unexpected demo repair decision")
+    return choice == {"action": action}
+
+
+class RepairPreviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    model: ModelName | None = None
+
+
+async def model_repair_status(action: str, prompt: str, model: ModelName | None) -> str:
+    selection = requested_model.set(model)
+    try:
+        return "selected" if await qwen_selected_setting_repair(action, prompt) else "declined"
+    except TimeoutError:
+        return "timed_out"
+    except HTTPException:
+        return "unavailable"
+    except ValueError:
+        return "invalid"
+    finally:
+        requested_model.reset(selection)
+
+
+@app.post("/repairs/macos-demo/preview", tags=["repairs"])
+async def preview_macos_repair_demo(request: Request, response: Response, body: RepairPreviewRequest | None = None):
+    repairs.require_browser_approval(request)
+    manager = macos_repair_demo.manager
+    target = await run_in_threadpool(manager.review_target)
+    model_status = await model_repair_status(
+        macos_repair_demo.ACTION,
+        "The app's demo-only macOS ShowRepairDetails preference is off. Its expected value is on.",
+        body.model if body else None,
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return await run_in_threadpool(manager.preview, target, model_status)
+
+
+@app.post("/repairs/macos-demo/auto-repair", tags=["repairs"])
+def auto_repair_macos_demo(request: Request, response: Response, body: repairs.ApprovalRequest):
+    repairs.require_browser_approval(request, body.approved)
+    result = macos_repair_demo.manager.execute(body.approval, model_required=True)
+    response.headers["Cache-Control"] = "no-store"
+    return {**result, "action": macos_repair_demo.ACTION}
+
+
+@app.post("/repairs/finder-extensions/preview", tags=["repairs"])
+async def preview_finder_extensions(request: Request, response: Response, body: RepairPreviewRequest | None = None):
+    repairs.require_browser_approval(request)
+    manager = finder_repair.manager
+    before = await run_in_threadpool(manager.state)
+    if before not in finder_repair.BEFORE_STATES:
+        raise HTTPException(409, "Show all filename extensions is already on.")
+    model_status = await model_repair_status(
+        finder_repair.ACTION,
+        "The user requested visible filename extensions in Finder. The Show all filename extensions preference is currently "
+        f"{before}. The requested preference is on. Treat unset as a system default rather than an explicit on value.",
+        body.model if body else None,
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return await run_in_threadpool(manager.review, before, model_status)
+
+
+class DiagnosticExplanationRequest(BaseModel):
+    model: ModelName | None = None
+    snapshot: Annotated[str, StringConstraints(min_length=1, max_length=SNAPSHOT_LIMIT)]
+
+
+@app.post("/diagnostics/explain", tags=["diagnostics"])
+async def explain_diagnostic(body: DiagnosticExplanationRequest, request: Request, response: Response):
+    diagnostics.require_local(request)
+    try:
+        reading = read_finding(body.snapshot)
+    except ValueError as error:
+        raise HTTPException(409, "Run the diagnostic again to get an explanation for a current result.") from error
+
+    if reading.get("purpose") or reading["check"] not in NEXT_CHECKS:
+        raise HTTPException(422, "Run a check in Diagnostics before asking Qwen to explain it.")
+    labels = {name: check.label for name, check in diagnostics.CHECKS.items()}
+    allowed_checks = NEXT_CHECKS[reading["check"]]
+    interpretation = measured_interpretation(reading)
+    instructions = DIAGNOSTIC_INSTRUCTIONS
+    answer_type = DiagnosticExplanation
+    evidence_only = reading["check"] in {"git", "database", "python", "processes", "node"}
+    if interpretation is not None:
+        answer_type = DiagnosticAdvice
+        instructions += " The verified interpretation is already written. Return only the possible cause and next check."
+    else:
+        instructions += " Write a short, complete sentence in interpretation using the actual observations or values."
+    schema = answer_type.model_json_schema()
+    schema["properties"]["next_check"] = {"enum": [*allowed_checks, None]}
+    if evidence_only:
+        schema["properties"]["possible_cause"] = {"type": "null"}
+    prompt = explain_prompt(reading, labels, interpretation)
+
+    token = requested_model.set(body.model)
+    try:
+        try:
+            raw = await ask_ollama(prompt, instructions, response_format=schema)
+            explanation = answer_type.model_validate_json(raw)
+            if isinstance(explanation, DiagnosticExplanation):
+                if not is_complete_sentence(explanation.interpretation):
+                    raw = await ask_ollama(
+                        prompt, instructions + (
+                            " State concrete measurements from details. Write a complete sentence ending "
+                            "with a period. Start with the result itself."
+                        ), response_format=schema,
+                    )
+                    explanation = DiagnosticExplanation.model_validate_json(raw)
+                if not is_complete_sentence(explanation.interpretation):
+                    raise ValueError("Incomplete interpretation")
+                interpretation = explanation.interpretation
+        except ValueError as error:
+            raise HTTPException(502, "Qwen did not return a usable explanation. Try again.") from error
+    finally:
+        requested_model.reset(token)
+
+    next_check = explanation.next_check
+    cause = explanation.possible_cause
+    if (
+        evidence_only or reading["finding"]["status"] == "ok" or not cause or not is_complete_sentence(cause)
+        or cause.casefold().rstrip(".!?") in interpretation.casefold()
+    ):
+        cause = None
+    response.headers["Cache-Control"] = "no-store"
+    return {
+        "interpretation": interpretation,
+        "possible_cause": cause,
+        "next_check": labels[next_check] if next_check in allowed_checks else None,
+    }
 
 
 def conversation_id(request: Request) -> str:
@@ -613,6 +781,11 @@ async def select_evidence_ids(passages: list[Passage], question: str, suffix: st
         trace_event("decision", reason="unsupported_metric", metric=metric)
     else:
         return []
+    if collection and not metric:
+        recovered = recover_fact_citation(question, choice.answer, selected, list(evidence.values()))
+        if recovered:
+            selected = recovered
+            trace_event("citation_recovery", evidence=selected)
     if not supports_years(choice.answer, question, selected):
         trace_event("decision", reason="unsupported_date", evidence=selected)
         return []

@@ -38,4 +38,15 @@ The legacy TinyGPT archive was absent from the current checkout’s parent direc
 
 The regression suite used a separate 15-guide index and temporary chat databases.
 Safari opened the Diagnostics panel. The 14 system checks ran through the live API.
-The earlier visual model-switch and history check remains a manual item in the acceptance report.
+
+
+## Weeks 1–3 closeout
+
+All tracker items 01–33 have implementation and verification evidence.
+
+- Safari showed both Qwen models. Switching from 1.7B to 4B preserved the earlier reply and citation, and 4B answered a follow-up in the same chat.
+- All 14 macOS diagnostic calls returned a result on the live app. The RAM check reported low available memory during the closeout.
+- Arpit confirmed the Windows app worked on his Windows PC. The Mac pytest run passed 93 cases and skipped the nine native Windows cases.
+- The retired TinyGPT checkpoint, configuration, and setup notes were restored to the archive beside the project. The checkpoint loaded successfully and the live model picker listed the two Qwen models.
+
+The completed tracker copy records 33 of 85 project features.

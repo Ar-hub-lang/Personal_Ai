@@ -1,0 +1,41 @@
+{
+  "collection": "Synthetic IT support pilot",
+  "scope": "Fictional organizations and procedures for evaluation only.",
+  "documents": [
+    {
+      "filename": "alder-vpn.md",
+      "publisher": "Alder Works",
+      "aliases": [
+        "Alder Works"
+      ]
+    },
+    {
+      "filename": "bramble-print.md",
+      "publisher": "Bramble Labs",
+      "aliases": [
+        "Bramble Labs"
+      ]
+    },
+    {
+      "filename": "cedar-account.md",
+      "publisher": "Cedar Harbor",
+      "aliases": [
+        "Cedar Harbor"
+      ]
+    },
+    {
+      "filename": "dove-software.md",
+      "publisher": "Dove Studio",
+      "aliases": [
+        "Dove Studio"
+      ]
+    },
+    {
+      "filename": "elm-wifi.md",
+      "publisher": "Elm House",
+      "aliases": [
+        "Elm House"
+      ]
+    }
+  ]
+}

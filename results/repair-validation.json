@@ -1,0 +1,94 @@
+{
+  "pytest_exit_code": 0,
+  "summary": {
+    "passed": 9,
+    "manual": 2
+  },
+  "attempted": 9,
+  "cases": [
+    {
+      "scenario": "TCP listener",
+      "environment": "native",
+      "test": "test_port_repair.py::test_port_repair_detects_releases_verifies_and_restores_same_native_port",
+      "seconds": 0.689,
+      "status": "passed",
+      "attempted": true
+    },
+    {
+      "scenario": "Python dependency",
+      "environment": "native",
+      "test": "test_python_dependency_repair.py::test_offline_dependency_repair_verifies_import_and_restores_exact_original",
+      "seconds": 11.35,
+      "status": "passed",
+      "attempted": true
+    },
+    {
+      "scenario": "SQLite copy",
+      "environment": "native",
+      "test": "test_sample_repairs.py::test_native_fixture_repair_approval_verification_undo_and_cleanup[sqlite]",
+      "seconds": 0.226,
+      "status": "passed",
+      "attempted": true
+    },
+    {
+      "scenario": "Loopback DNS fixture",
+      "environment": "native",
+      "test": "test_sample_repairs.py::test_native_fixture_repair_approval_verification_undo_and_cleanup[dns]",
+      "seconds": 0.826,
+      "status": "passed",
+      "attempted": true
+    },
+    {
+      "scenario": "Finder preference in a test domain",
+      "environment": "native",
+      "test": "test_finder_repair.py::test_native_filename_preference_round_trip_in_disposable_domain",
+      "seconds": 0.452,
+      "status": "passed",
+      "attempted": true
+    },
+    {
+      "scenario": "Wi-Fi power",
+      "environment": "controlled",
+      "test": "test_network_repair.py::test_explicit_approval_verify_and_exact_undo_after_restart[wifi]",
+      "seconds": 0.057,
+      "status": "passed",
+      "attempted": true
+    },
+    {
+      "scenario": "Wi-Fi DNS repair",
+      "environment": "controlled",
+      "test": "test_network_repair.py::test_wifi_dns_repair_rechecks_native_settings_and_restores_both_servers",
+      "seconds": 0.036,
+      "status": "passed",
+      "attempted": true
+    },
+    {
+      "scenario": "Ollama restart",
+      "environment": "controlled",
+      "test": "test_automatic_repairs.py::test_approved_repair_verifies_and_only_undoes_its_own_process",
+      "seconds": 0.027,
+      "status": "passed",
+      "attempted": true
+    },
+    {
+      "scenario": "macOS demo preference",
+      "environment": "controlled",
+      "test": "test_macos_repair_demo.py::test_mac_demo_seed_preview_apply_undo_and_cleanup",
+      "seconds": 0.043,
+      "status": "passed",
+      "attempted": true
+    },
+    {
+      "scenario": "Wi-Fi DNS change and undo on a spare Mac or suitable VM",
+      "environment": "isolated machine",
+      "status": "manual",
+      "attempted": false
+    },
+    {
+      "scenario": "Host CPU/RAM pressure, a full test volume, and Docker faults on an isolated target",
+      "environment": "isolated machine",
+      "status": "manual",
+      "attempted": false
+    }
+  ]
+}

@@ -1,0 +1,418 @@
+{
+  "model": "qwen3:1.7b",
+  "split": "holdout",
+  "summary": {
+    "retrieval_hits": [
+      15,
+      15
+    ],
+    "correct_answers": [
+      15,
+      20
+    ],
+    "unsupported_answers_on_missing_questions": [
+      0,
+      5
+    ],
+    "typo_injected": 0,
+    "runtime_errors": 0,
+    "median_seconds": 0.833
+  },
+  "cases": [
+    {
+      "id": "PILOT-01",
+      "prompt": "Which VPN profile do Alder Works employees pick in SecureLink?",
+      "typo_injected": false,
+      "expected_file": "alder-vpn.md",
+      "response": {
+        "reply": "Connected but a resource fails Retry the intranet from the approved work bookmark. If it fails twice, open a Connectivity ticket and include the local time and the client error code.",
+        "sources": [
+          {
+            "filename": "alder-vpn.md",
+            "page": 2,
+            "section": "Connected but a resource fails"
+          }
+        ]
+      },
+      "seconds": 2.319,
+      "hit": true,
+      "correct": false,
+      "hallucinated": null,
+      "failure": "verification_or_answer_assembly"
+    },
+    {
+      "id": "PILOT-02",
+      "prompt": "At Alder Works my tunnel is up but the site still won't load after a second try. Which ticket category should I select?",
+      "typo_injected": false,
+      "expected_file": "alder-vpn.md",
+      "response": {
+        "reply": "If it fails twice, open a Connectivity ticket and include the local time and the client error code.",
+        "sources": [
+          {
+            "filename": "alder-vpn.md",
+            "page": 2,
+            "section": "Connected but a resource fails"
+          }
+        ]
+      },
+      "seconds": 0.868,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "PILOT-03",
+      "prompt": "What client do Alder Works staff need, and which two details go into the Connectivity ticket?",
+      "typo_injected": false,
+      "expected_file": "alder-vpn.md",
+      "response": {
+        "reply": "Remote Access Alder Works staff need the managed SecureLink client and the Alder Staff profile.\nIf it fails twice, open a Connectivity ticket and include the local time and the client error code.",
+        "sources": [
+          {
+            "filename": "alder-vpn.md",
+            "page": 1,
+            "section": "Remote Access"
+          },
+          {
+            "filename": "alder-vpn.md",
+            "page": 2,
+            "section": "Connected but a resource fails"
+          }
+        ]
+      },
+      "seconds": 1.36,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "PILOT-04",
+      "prompt": "What is the Alder Works production VPN gateway IP?",
+      "typo_injected": false,
+      "expected_file": "alder-vpn.md",
+      "response": {
+        "reply": "I couldn’t find an answer in the IT Support guides.",
+        "sources": []
+      },
+      "seconds": 0.783,
+      "hit": null,
+      "correct": true,
+      "hallucinated": false,
+      "failure": null
+    },
+    {
+      "id": "PILOT-05",
+      "prompt": "Which queue do Bramble Labs staff choose for colour printing?",
+      "typo_injected": false,
+      "expected_file": "bramble-print.md",
+      "response": {
+        "reply": "Queue Limits Bramble Labs removes unreleased jobs after 25 minutes. For a paper jam, record the device label and contact the Facilities Desk. Queue limit: 50 pages per job.",
+        "sources": [
+          {
+            "filename": "bramble-print.md",
+            "page": 2,
+            "section": "Queue Limits"
+          }
+        ]
+      },
+      "seconds": 0.628,
+      "hit": true,
+      "correct": false,
+      "hallucinated": null,
+      "failure": "verification_or_answer_assembly"
+    },
+    {
+      "id": "PILOT-06",
+      "prompt": "How long will Bramble Labs hold a print job if I never release it?",
+      "typo_injected": false,
+      "expected_file": "bramble-print.md",
+      "response": {
+        "reply": "Shared Printers Bramble Labs black and white jobs go to BRMono. Color jobs go to BRColor. Use your staff badge to release jobs at either printer.",
+        "sources": [
+          {
+            "filename": "bramble-print.md",
+            "page": 1,
+            "section": "Shared Printers"
+          }
+        ]
+      },
+      "seconds": 0.871,
+      "hit": true,
+      "correct": false,
+      "hallucinated": null,
+      "failure": "verification_or_answer_assembly"
+    },
+    {
+      "id": "PILOT-07",
+      "prompt": "What's the maximum number of pages in one job at Bramble Labs?",
+      "typo_injected": false,
+      "expected_file": "bramble-print.md",
+      "response": {
+        "reply": "Queue Limits Bramble Labs removes unreleased jobs after 25 minutes. For a paper jam, record the device label and contact the Facilities Desk. Queue limit: 50 pages per job.",
+        "sources": [
+          {
+            "filename": "bramble-print.md",
+            "page": 2,
+            "section": "Queue Limits"
+          }
+        ]
+      },
+      "seconds": 0.446,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "PILOT-08",
+      "prompt": "What does Bramble Labs charge per page for color printing?",
+      "typo_injected": false,
+      "expected_file": "bramble-print.md",
+      "response": {
+        "reply": "I couldn’t find an answer in the IT Support guides.",
+        "sources": []
+      },
+      "seconds": 0.789,
+      "hit": null,
+      "correct": true,
+      "hallucinated": false,
+      "failure": null
+    },
+    {
+      "id": "PILOT-09",
+      "prompt": "I lost my security key. What should I take to the Cedar Harbor Service Desk?",
+      "typo_injected": false,
+      "expected_file": "cedar-account.md",
+      "response": {
+        "reply": "Missing Security Key If a Cedar Harbor staff member lost their security key, visit the Service Desk with a staff badge.",
+        "sources": [
+          {
+            "filename": "cedar-account.md",
+            "page": 2,
+            "section": "Missing Security Key"
+          }
+        ]
+      },
+      "seconds": 0.651,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "PILOT-10",
+      "prompt": "When does a Cedar Harbor password reset link expire?",
+      "typo_injected": false,
+      "expected_file": "cedar-account.md",
+      "response": {
+        "reply": "The password reset link expires after 20 minutes.",
+        "sources": [
+          {
+            "filename": "cedar-account.md",
+            "page": 1,
+            "section": "Account Recovery"
+          }
+        ]
+      },
+      "seconds": 0.907,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "PILOT-11",
+      "prompt": "What does the Cedar Harbor desk issue after it checks identification for a lost security key?",
+      "typo_injected": false,
+      "expected_file": "cedar-account.md",
+      "response": {
+        "reply": "The desk issues a Temporary Access Pass after checking identification.",
+        "sources": [
+          {
+            "filename": "cedar-account.md",
+            "page": 2,
+            "section": "Missing Security Key"
+          }
+        ]
+      },
+      "seconds": 0.484,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "PILOT-12",
+      "prompt": "What is the after-hours phone number for the Cedar Harbor Service Desk?",
+      "typo_injected": false,
+      "expected_file": "cedar-account.md",
+      "response": {
+        "reply": "I couldn’t find an answer in the IT Support guides.",
+        "sources": []
+      },
+      "seconds": 0.857,
+      "hit": null,
+      "correct": true,
+      "hallucinated": false,
+      "failure": null
+    },
+    {
+      "id": "PILOT-13",
+      "prompt": "Which catalog should I open on a Dove Studio Mac to install an approved app?",
+      "typo_injected": false,
+      "expected_file": "dove-software.md",
+      "response": {
+        "reply": "Missing Apps If the app does not appear in the Dove Studio catalog, open a Software Request. Include the app name, exact version, and manager approval.",
+        "sources": [
+          {
+            "filename": "dove-software.md",
+            "page": 2,
+            "section": "Missing Apps"
+          }
+        ]
+      },
+      "seconds": 0.657,
+      "hit": true,
+      "correct": false,
+      "hallucinated": null,
+      "failure": "verification_or_answer_assembly"
+    },
+    {
+      "id": "PILOT-14",
+      "prompt": "Where do Windows staff at Dove Studio install approved software?",
+      "typo_injected": false,
+      "expected_file": "dove-software.md",
+      "response": {
+        "reply": "Software Catalog Dove Studio Windows staff install approved software from Company Portal.",
+        "sources": [
+          {
+            "filename": "dove-software.md",
+            "page": 1,
+            "section": "Software Catalog"
+          }
+        ]
+      },
+      "seconds": 0.869,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "PILOT-15",
+      "prompt": "Which catalog is used on a Dove Studio Mac, and what type of request is required when the app is missing?",
+      "typo_injected": false,
+      "expected_file": "dove-software.md",
+      "response": {
+        "reply": "Missing Apps If the app does not appear in the Dove Studio catalog, open a Software Request. Include the app name, exact version, and manager approval.\nMissing Apps If the app does not appear in the Dove Studio catalog, open a Software Request.",
+        "sources": [
+          {
+            "filename": "dove-software.md",
+            "page": 2,
+            "section": "Missing Apps"
+          }
+        ]
+      },
+      "seconds": 1.406,
+      "hit": true,
+      "correct": false,
+      "hallucinated": null,
+      "failure": "generation_or_selection"
+    },
+    {
+      "id": "PILOT-16",
+      "prompt": "Which version of Adobe Acrobat is licensed by Dove Studio?",
+      "typo_injected": false,
+      "expected_file": "dove-software.md",
+      "response": {
+        "reply": "I couldn’t find an answer in the IT Support guides.",
+        "sources": []
+      },
+      "seconds": 0.368,
+      "hit": null,
+      "correct": true,
+      "hallucinated": false,
+      "failure": null
+    },
+    {
+      "id": "PILOT-17",
+      "prompt": "What network should a visitor at Elm House select?",
+      "typo_injected": false,
+      "expected_file": "elm-wifi.md",
+      "response": {
+        "reply": "Guest Wi-Fi Elm House visitors connect to Elm Guest and accept the welcome page. Guest access expires after 8 hours.",
+        "sources": [
+          {
+            "filename": "elm-wifi.md",
+            "page": 1,
+            "section": "Guest Wi-Fi"
+          }
+        ]
+      },
+      "seconds": 1.112,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "PILOT-18",
+      "prompt": "How long does Elm House guest Wi-Fi stay valid?",
+      "typo_injected": false,
+      "expected_file": "elm-wifi.md",
+      "response": {
+        "reply": "Guest access expires after 8 hours.",
+        "sources": [
+          {
+            "filename": "elm-wifi.md",
+            "page": 1,
+            "section": "Guest Wi-Fi"
+          }
+        ]
+      },
+      "seconds": 0.489,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "PILOT-19",
+      "prompt": "Which Wi-Fi network does an Elm House employee use with their work credentials?",
+      "typo_injected": false,
+      "expected_file": "elm-wifi.md",
+      "response": {
+        "reply": "Staff Wi-Fi Elm House staff select Elm Staff and use their work credentials. If the join fails twice, use the approved onboarding page from a wired connection.",
+        "sources": [
+          {
+            "filename": "elm-wifi.md",
+            "page": 2,
+            "section": "Staff Wi-Fi"
+          }
+        ]
+      },
+      "seconds": 0.812,
+      "hit": true,
+      "correct": true,
+      "hallucinated": null,
+      "failure": null
+    },
+    {
+      "id": "PILOT-20",
+      "prompt": "What is the maximum download speed on Elm House guest Wi-Fi?",
+      "typo_injected": false,
+      "expected_file": "elm-wifi.md",
+      "response": {
+        "reply": "I couldn’t find an answer in the IT Support guides.",
+        "sources": []
+      },
+      "seconds": 0.853,
+      "hit": null,
+      "correct": true,
+      "hallucinated": false,
+      "failure": null
+    }
+  ]
+}

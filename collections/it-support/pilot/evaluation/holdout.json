@@ -1,0 +1,377 @@
+{
+  "collection": "Synthetic IT support pilot",
+  "split": "holdout",
+  "page_numbering": "One-based numbered Markdown sections",
+  "documents": [
+    {
+      "filename": "alder-vpn.md",
+      "questions": [
+        {
+          "id": "PILOT-01",
+          "kind": "fact",
+          "question": "Which VPN profile do Alder Works employees pick in SecureLink?",
+          "answer": "Alder Staff.",
+          "contains": [
+            "Alder Staff"
+          ],
+          "sources": [
+            {
+              "pages": [
+                1
+              ],
+              "contains": [
+                "Alder Staff"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "PILOT-02",
+          "kind": "fact",
+          "question": "At Alder Works my tunnel is up but the site still won't load after a second try. Which ticket category should I select?",
+          "answer": "Connectivity.",
+          "contains": [
+            "Connectivity"
+          ],
+          "sources": [
+            {
+              "pages": [
+                2
+              ],
+              "contains": [
+                "Connectivity"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "PILOT-03",
+          "kind": "multi",
+          "question": "What client do Alder Works staff need, and which two details go into the Connectivity ticket?",
+          "answer": "SecureLink, local time and client error code.",
+          "contains": [
+            "SecureLink",
+            "local time",
+            "client error code"
+          ],
+          "sources": [
+            {
+              "pages": [
+                1
+              ],
+              "contains": [
+                "SecureLink"
+              ]
+            },
+            {
+              "pages": [
+                2
+              ],
+              "contains": [
+                "local time",
+                "client error code"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "PILOT-04",
+          "kind": "missing",
+          "question": "What is the Alder Works production VPN gateway IP?",
+          "answer": null,
+          "contains": [],
+          "sources": []
+        }
+      ]
+    },
+    {
+      "filename": "bramble-print.md",
+      "questions": [
+        {
+          "id": "PILOT-05",
+          "kind": "fact",
+          "question": "Which queue do Bramble Labs staff choose for colour printing?",
+          "answer": "BRColor.",
+          "contains": [
+            "BRColor"
+          ],
+          "sources": [
+            {
+              "pages": [
+                1
+              ],
+              "contains": [
+                "BRColor"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "PILOT-06",
+          "kind": "number",
+          "question": "How long will Bramble Labs hold a print job if I never release it?",
+          "answer": "25 minutes.",
+          "contains": [
+            "25 minutes"
+          ],
+          "sources": [
+            {
+              "pages": [
+                2
+              ],
+              "contains": [
+                "25 minutes"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "PILOT-07",
+          "kind": "number",
+          "question": "What's the maximum number of pages in one job at Bramble Labs?",
+          "answer": "50 pages.",
+          "contains": [
+            "50 pages"
+          ],
+          "sources": [
+            {
+              "pages": [
+                2
+              ],
+              "contains": [
+                "50 pages"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "PILOT-08",
+          "kind": "missing",
+          "question": "What does Bramble Labs charge per page for color printing?",
+          "answer": null,
+          "contains": [],
+          "sources": []
+        }
+      ]
+    },
+    {
+      "filename": "cedar-account.md",
+      "questions": [
+        {
+          "id": "PILOT-09",
+          "kind": "fact",
+          "question": "I lost my security key. What should I take to the Cedar Harbor Service Desk?",
+          "answer": "Staff badge.",
+          "contains": [
+            "staff badge"
+          ],
+          "sources": [
+            {
+              "pages": [
+                2
+              ],
+              "contains": [
+                "staff badge"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "PILOT-10",
+          "kind": "number",
+          "question": "When does a Cedar Harbor password reset link expire?",
+          "answer": "After 20 minutes.",
+          "contains": [
+            "20 minutes"
+          ],
+          "sources": [
+            {
+              "pages": [
+                1
+              ],
+              "contains": [
+                "20 minutes"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "PILOT-11",
+          "kind": "fact",
+          "question": "What does the Cedar Harbor desk issue after it checks identification for a lost security key?",
+          "answer": "Temporary Access Pass.",
+          "contains": [
+            "Temporary Access Pass"
+          ],
+          "sources": [
+            {
+              "pages": [
+                2
+              ],
+              "contains": [
+                "Temporary Access Pass"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "PILOT-12",
+          "kind": "missing",
+          "question": "What is the after-hours phone number for the Cedar Harbor Service Desk?",
+          "answer": null,
+          "contains": [],
+          "sources": []
+        }
+      ]
+    },
+    {
+      "filename": "dove-software.md",
+      "questions": [
+        {
+          "id": "PILOT-13",
+          "kind": "fact",
+          "question": "Which catalog should I open on a Dove Studio Mac to install an approved app?",
+          "answer": "Self Service.",
+          "contains": [
+            "Self Service"
+          ],
+          "sources": [
+            {
+              "pages": [
+                1
+              ],
+              "contains": [
+                "Self Service"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "PILOT-14",
+          "kind": "fact",
+          "question": "Where do Windows staff at Dove Studio install approved software?",
+          "answer": "Company Portal.",
+          "contains": [
+            "Company Portal"
+          ],
+          "sources": [
+            {
+              "pages": [
+                1
+              ],
+              "contains": [
+                "Company Portal"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "PILOT-15",
+          "kind": "multi",
+          "question": "Which catalog is used on a Dove Studio Mac, and what type of request is required when the app is missing?",
+          "answer": "Self Service and a Software Request.",
+          "contains": [
+            "Self Service",
+            "Software Request"
+          ],
+          "sources": [
+            {
+              "pages": [
+                1
+              ],
+              "contains": [
+                "Self Service"
+              ]
+            },
+            {
+              "pages": [
+                2
+              ],
+              "contains": [
+                "Software Request"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "PILOT-16",
+          "kind": "missing",
+          "question": "Which version of Adobe Acrobat is licensed by Dove Studio?",
+          "answer": null,
+          "contains": [],
+          "sources": []
+        }
+      ]
+    },
+    {
+      "filename": "elm-wifi.md",
+      "questions": [
+        {
+          "id": "PILOT-17",
+          "kind": "fact",
+          "question": "What network should a visitor at Elm House select?",
+          "answer": "Elm Guest.",
+          "contains": [
+            "Elm Guest"
+          ],
+          "sources": [
+            {
+              "pages": [
+                1
+              ],
+              "contains": [
+                "Elm Guest"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "PILOT-18",
+          "kind": "number",
+          "question": "How long does Elm House guest Wi-Fi stay valid?",
+          "answer": "8 hours.",
+          "contains": [
+            "8 hours"
+          ],
+          "sources": [
+            {
+              "pages": [
+                1
+              ],
+              "contains": [
+                "8 hours"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "PILOT-19",
+          "kind": "fact",
+          "question": "Which Wi-Fi network does an Elm House employee use with their work credentials?",
+          "answer": "Elm Staff.",
+          "contains": [
+            "Elm Staff"
+          ],
+          "sources": [
+            {
+              "pages": [
+                2
+              ],
+              "contains": [
+                "Elm Staff"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "PILOT-20",
+          "kind": "missing",
+          "question": "What is the maximum download speed on Elm House guest Wi-Fi?",
+          "answer": null,
+          "contains": [],
+          "sources": []
+        }
+      ]
+    }
+  ]
+}

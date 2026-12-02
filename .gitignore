@@ -4,6 +4,7 @@ __pycache__/
 *.py[cod]
 /memory/assistant.sqlite3*
 /memory/documents.sqlite3*
+/.repair-state/
 
 # Local model runtime, downloaded models, and checkpoints
 /.ollama-runtime/

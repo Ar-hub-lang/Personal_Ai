@@ -19,6 +19,13 @@ $WarningPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 """
 GIB = 2**30
+DNS_QUERY = """
+try {
+    $addresses = @([System.Net.Dns]::GetHostAddresses('example.com'))
+} catch {
+    $addresses = @()
+}
+"""
 
 
 def powershell(script: str) -> dict:
@@ -108,10 +115,7 @@ $details | ConvertTo-Json -Compress
 def dns() -> Finding:
     data = powershell("""
 $rows = @(Get-DnsClientServerAddress | Where-Object { $_.ServerAddresses.Count -gt 0 })
-$addresses = @()
-try {
-    $addresses = @([System.Net.Dns]::GetHostAddresses('example.com'))
-} catch {}
+""" + DNS_QUERY + """
 @{ Configured = $rows.Count; Answers = $addresses.Count } | ConvertTo-Json -Compress
 """)
     answers = int(data["Answers"])
@@ -121,6 +125,11 @@ try {
          "Addresses returned": answers},
         "ok" if answers else "attention",
     )
+
+
+def dns_answers() -> int:
+    data = powershell(DNS_QUERY + "@{ Answers = $addresses.Count } | ConvertTo-Json -Compress")
+    return int(data["Answers"])
 
 
 def listeners(ports: list[int]) -> dict[int, list[str]]:

@@ -4,13 +4,70 @@ const chatPanel = document.querySelector("#chat");
 const voicePanel = document.querySelector("#voice");
 const diagnosticsMode = document.querySelector("#diagnostics-mode");
 const diagnosticsPanel = document.querySelector("#diagnostics");
+const dashboardMode = document.querySelector("#dashboard-mode");
+const dashboardPanel = document.querySelector("#dashboard");
+const historyMode = document.querySelector("#history-mode");
+const historyPanel = document.querySelector("#history");
+const resolutionMode = document.querySelector("#resolution-mode");
+const resolutionPanel = document.querySelector("#resolution");
+const resolutionGuided = document.querySelector("#resolution-guided");
+const resolutionRepairs = document.querySelector("#resolution-repairs");
+const resolutionGuidedMode = document.querySelector("#resolution-guided-mode");
+const resolutionRepairsMode = document.querySelector("#resolution-repairs-mode");
+const resolutionGuidePicker = document.querySelector("#resolution-guide-picker");
+const resolutionGuideShortcuts = document.querySelector("#resolution-guide-shortcuts");
+const resolutionGuideStatus = document.querySelector("#resolution-guide-status");
+const resolutionGuideRetry = document.querySelector("#resolution-guide-retry");
+const resolutionClassification = document.querySelector("#resolution-classification");
+const resolutionDescription = document.querySelector("#resolution-description");
+const resolutionClassify = document.querySelector("#resolution-classify");
+const resolutionClarification = document.querySelector("#resolution-clarification");
+const resolutionChoices = document.querySelector("#resolution-choices");
+const resolutionRefine = document.querySelector("#resolution-refine");
+const resolutionObservation = document.querySelector("#resolution-observation");
+const resolutionRefineButton = document.querySelector("#resolution-refine-button");
+const resolutionForm = document.querySelector("#resolution-form");
+const resolutionWorkflow = document.querySelector("#resolution-workflow");
+const resolutionSymptom = document.querySelector("#resolution-symptom");
+const resolutionPort = document.querySelector("#resolution-port");
+const resolutionOpenDiagnostics = document.querySelector("#resolution-open-diagnostics");
+const resolutionDifferences = document.querySelector("#resolution-differences");
+const resolutionProbe = document.querySelector("#resolution-probe");
+const runResolution = document.querySelector("#run-resolution");
+const verifyResolution = document.querySelector("#verify-resolution");
+const resolutionStatus = document.querySelector("#resolution-status");
+const resolutionResult = document.querySelector("#resolution-result");
+const resolutionEvidence = document.querySelector("#resolution-evidence");
+const resolutionVerification = document.querySelector("#resolution-verification");
+const resolveDiagnostic = document.querySelector("#resolve-diagnostic");
+const resolutionManual = document.querySelector("#resolution-manual");
+const resolutionWorked = document.querySelector("#resolution-worked");
+const resolutionStillFailing = document.querySelector("#resolution-still-failing");
+const resolutionSaveOutcome = document.querySelector("#resolution-save-outcome");
+const resolutionAttemptedStep = document.querySelector("#resolution-attempted-step");
+const resolutionAttemptedStepField = document.querySelector("#resolution-attempted-step-field");
+const resolutionHistory = document.querySelector("#resolution-history");
+const resolutionWorkflows = new Map();
+let resolutionCatalogRequest;
+let resolutionBusy = false;
+let resolutionSnapshot = null;
+let resolutionCase = null;
+let resolutionExperience = null;
 const diagnosticForm = document.querySelector("#diagnostic-form");
 const diagnosticPicker = document.querySelector("#diagnostic-check");
 const diagnosticPortField = document.querySelector("#diagnostic-port-field");
 const diagnosticPort = document.querySelector("#diagnostic-port");
+const diagnosticInternetField = document.querySelector("#diagnostic-internet-field");
+const diagnosticProbe = document.querySelector("#diagnostic-probe");
+const diagnosticLocal = document.querySelector("#diagnostic-local");
+const diagnosticLocalDetails = document.querySelector("#diagnostic-local-details");
 const runDiagnostic = document.querySelector("#run-diagnostic");
 const diagnosticStatus = document.querySelector("#diagnostic-status");
 const diagnosticResult = document.querySelector("#diagnostic-result");
+const explainDiagnostic = document.querySelector("#explain-diagnostic");
+const diagnosticExplanation = document.querySelector("#diagnostic-explanation");
+let diagnosticSnapshot = null;
+let measuredDiagnostic = null;
 const messages = document.querySelector("#messages");
 const chatForm = document.querySelector("#chat-form");
 const promptInput = document.querySelector("#prompt");
@@ -38,6 +95,7 @@ let supportTopics = [];
 let conversationRevision = 0;
 const modelPicker = document.querySelector("#model");
 const modelStatus = document.querySelector("#model-status");
+const refreshModels = document.querySelector("#refresh-models");
 const newConversation = document.querySelector("#new-conversation");
 const summaryButton = document.querySelector("#summary-button");
 const summaryPanel = document.querySelector("#chat-summary");
@@ -49,6 +107,9 @@ let activePdf = "";
 let activeAnswer;
 const knowledgeForm = document.querySelector("#knowledge-form");
 const knowledgeStatus = document.querySelector("#knowledge-status");
+const knowledgeFilter = document.querySelector("#knowledge-filter");
+let indexedGuides = [];
+let replacingGuide = "";
 const approvalHeaders = { "X-Knowledge-Approval": "yes" };
 
 function setStatus(element, text, isError = false) {
@@ -60,10 +121,17 @@ function selectMode(mode) {
   const showVoice = mode === "voice";
   chatMode.setAttribute("aria-pressed", String(mode === "chat"));
   voiceMode.setAttribute("aria-pressed", String(showVoice));
+  dashboardMode.setAttribute("aria-pressed", String(mode === "dashboard"));
+  historyMode.setAttribute("aria-pressed", String(mode === "history"));
   diagnosticsMode.setAttribute("aria-pressed", String(mode === "diagnostics"));
+  resolutionMode.setAttribute("aria-pressed", String(mode === "resolution"));
   chatPanel.hidden = mode !== "chat";
   voicePanel.hidden = !showVoice;
+  dashboardPanel.hidden = mode !== "dashboard";
+  historyPanel.hidden = mode !== "history";
   diagnosticsPanel.hidden = mode !== "diagnostics";
+  resolutionPanel.hidden = mode !== "resolution";
+  syncDashboardPolling();
 
   if (!showVoice) {
     playback.pause();
@@ -77,72 +145,193 @@ function selectMode(mode) {
 
 chatMode.addEventListener("click", () => selectMode("chat"));
 voiceMode.addEventListener("click", () => selectMode("voice"));
+dashboardMode.addEventListener("click", () => {
+  selectMode("dashboard");
+  void refreshDashboard();
+});
+historyMode.addEventListener("click", () => {
+  selectMode("history");
+  void refreshHistory();
+});
 diagnosticsMode.addEventListener("click", () => {
   selectMode("diagnostics");
   void loadDiagnosticChecks();
 });
 
-let diagnosticChecksLoading = false;
+resolutionMode.addEventListener("click", () => {
+  selectMode("resolution");
+  if (!resolutionGuided.hidden) void loadResolutionWorkflows();
+});
 
-async function loadDiagnosticChecks() {
-  if (diagnosticChecksLoading || diagnosticPicker.options.length) return;
-  diagnosticChecksLoading = true;
-  setStatus(diagnosticStatus, "Loading checks…");
-  try {
-    const response = await fetch("/diagnostics", { cache: "no-store" });
-    if (!response.ok) throw new Error("Diagnostic checks could not be loaded.");
-    const { checks } = await response.json();
-    for (const { id, label } of checks) {
-      const option = document.createElement("option");
-      option.value = id;
-      option.textContent = label;
-      diagnosticPicker.append(option);
-    }
-    diagnosticPicker.disabled = false;
-    runDiagnostic.disabled = false;
-    setStatus(diagnosticStatus, "");
-  } catch (error) {
-    setStatus(diagnosticStatus, error.message, true);
-  } finally {
-    diagnosticChecksLoading = false;
+function selectResolutionView(view) {
+  const showRepairs = view === "repairs";
+  const openingRepairs = showRepairs && resolutionRepairs.hidden;
+  resolutionGuidedMode.setAttribute("aria-pressed", String(!showRepairs));
+  resolutionRepairsMode.setAttribute("aria-pressed", String(showRepairs));
+  resolutionGuided.hidden = showRepairs;
+  resolutionRepairs.hidden = !showRepairs;
+  if (openingRepairs) {
+    void loadRepairCoverage();
+    void checkSampleRepairs();
+    void checkPortRepair();
+    void checkPythonDependencyRepair();
+    void checkRepairAvailability();
+    void checkMacDemoStatus();
+    void checkFinderRepair();
   }
 }
 
-diagnosticPicker.addEventListener("change", () => {
-  diagnosticPortField.hidden = diagnosticPicker.value !== "ports";
+resolutionGuidedMode.addEventListener("click", () => {
+  selectResolutionView("guided");
+  void loadResolutionWorkflows();
+});
+resolutionRepairsMode.addEventListener("click", () => selectResolutionView("repairs"));
+resolutionGuideRetry.addEventListener("click", () => void loadResolutionWorkflows());
+
+let diagnosticCatalogRequest;
+
+async function loadDiagnosticChecks() {
+  if (diagnosticPicker.options.length) return;
+  if (diagnosticCatalogRequest) return diagnosticCatalogRequest;
+  setStatus(diagnosticStatus, "Loading checks…");
+  diagnosticCatalogRequest = (async () => {
+    try {
+      const response = await fetch("/diagnostics", { cache: "no-store" });
+      if (!response.ok) throw new Error("Diagnostic checks could not be loaded.");
+      const { checks } = await response.json();
+      for (const { id, label } of checks) {
+        const option = document.createElement("option");
+        option.value = id;
+        option.textContent = label;
+        diagnosticPicker.append(option);
+      }
+      if (checks.some(({ id }) => id === "connectivity")) diagnosticPicker.value = "connectivity";
+      diagnosticPicker.disabled = false;
+      runDiagnostic.disabled = false;
+      updateDiagnosticSelection();
+    } catch (error) {
+      setStatus(diagnosticStatus, error.message, true);
+    }
+  })();
+  try {
+    await diagnosticCatalogRequest;
+  } finally {
+    diagnosticCatalogRequest = null;
+  }
+}
+
+function renderDiagnosticDetails(list, details) {
+  list.replaceChildren();
+  for (const [name, value] of Object.entries(details)) {
+    const term = document.createElement("dt");
+    term.textContent = name;
+    const description = document.createElement("dd");
+    description.textContent = typeof value === "boolean" ? (value ? "Yes" : "No") : String(value);
+    list.append(term, description);
+  }
+}
+
+function clearDiagnosticResult() {
   diagnosticResult.hidden = true;
-  setStatus(diagnosticStatus, "");
+  diagnosticLocal.open = false;
+  diagnosticLocal.hidden = true;
+  diagnosticLocalDetails.replaceChildren();
+  document.querySelector("#diagnostic-probe-help").hidden = true;
+  diagnosticExplanation.hidden = true;
+  diagnosticSnapshot = null;
+  measuredDiagnostic = null;
+  explainDiagnostic.disabled = true;
+  resolveDiagnostic.hidden = true;
+}
+
+explainDiagnostic.addEventListener("click", async () => {
+  if (!diagnosticSnapshot || explainDiagnostic.disabled) return;
+  const snapshot = diagnosticSnapshot;
+  explainDiagnostic.disabled = true;
+  diagnosticExplanation.hidden = true;
+  setStatus(diagnosticStatus, "Qwen is reviewing the result…");
+  try {
+    const result = await sendRequest("/diagnostics/explain", "application/json", JSON.stringify({
+      snapshot, model: modelPicker.value || null,
+    }));
+    if (snapshot !== diagnosticSnapshot) return;
+    document.querySelector("#diagnostic-interpretation").textContent = result.interpretation;
+    document.querySelector("#diagnostic-cause-section").hidden = !result.possible_cause;
+    document.querySelector("#diagnostic-cause").textContent = result.possible_cause || "";
+    document.querySelector("#diagnostic-next-section").hidden = !result.next_check;
+    document.querySelector("#diagnostic-next-check").textContent = result.next_check || "";
+    diagnosticExplanation.hidden = false;
+    setStatus(diagnosticStatus, "");
+  } catch (error) {
+    if (snapshot === diagnosticSnapshot) setStatus(diagnosticStatus, error.message, true);
+  } finally {
+    if (snapshot === diagnosticSnapshot) explainDiagnostic.disabled = false;
+  }
 });
 
-diagnosticForm.addEventListener("submit", async (event) => {
+function updateDiagnosticSelection() {
+  const check = diagnosticPicker.value;
+  diagnosticPortField.hidden = check !== "ports";
+  diagnosticInternetField.hidden = check !== "connectivity";
+  const hint = document.querySelector("#diagnostic-scope-hint");
+  hint.hidden = !["connectivity", "network", "dns"].includes(check);
+  hint.textContent = check === "connectivity"
+    ? "Run the check, then expand Show local IP, MAC, gateway, and DNS addresses."
+    : "For local IP, MAC, gateway, and DNS server addresses, choose Wi-Fi & Internet.";
+  diagnosticProbe.checked = false;
+  clearDiagnosticResult();
+  setStatus(diagnosticStatus, "");
+}
+
+diagnosticPicker.addEventListener("change", updateDiagnosticSelection);
+
+diagnosticForm.addEventListener("submit", (event) => {
   event.preventDefault();
+  void runDiagnosticCheck();
+});
+
+async function runDiagnosticCheck() {
   if (runDiagnostic.disabled) return;
   const request = { check: diagnosticPicker.value };
   if (request.check === "ports" && diagnosticPort.value !== "") {
     request.port = diagnosticPort.valueAsNumber;
   }
+  if (request.check === "connectivity" && diagnosticProbe.checked) {
+    request.probe_internet = true;
+  }
+  diagnosticProbe.checked = false;
   runDiagnostic.disabled = true;
   diagnosticPicker.disabled = true;
   diagnosticPort.disabled = true;
-  diagnosticResult.hidden = true;
+  diagnosticProbe.disabled = true;
+  clearDiagnosticResult();
   setStatus(diagnosticStatus, "Running check…");
   try {
-    const { label, finding } = await sendRequest("/diagnostics/run", "application/json", JSON.stringify(request));
+    const { label, finding, snapshot, local_details: localDetails } = await sendRequest(
+      "/diagnostics/run", "application/json", JSON.stringify(request),
+    );
     const state = document.querySelector("#diagnostic-finding-state");
     document.querySelector("#diagnostic-result-title").textContent = label;
     state.dataset.state = finding.status;
     state.textContent = { ok: "Check complete", attention: "Needs attention", unavailable: "Unavailable" }[finding.status];
     document.querySelector("#diagnostic-summary").textContent = finding.summary;
-    const details = document.querySelector("#diagnostic-details");
-    details.replaceChildren();
-    for (const [name, value] of Object.entries(finding.details)) {
-      const term = document.createElement("dt");
-      term.textContent = name;
-      const description = document.createElement("dd");
-      description.textContent = typeof value === "boolean" ? (value ? "Yes" : "No") : String(value);
-      details.append(term, description);
+    const measured = document.querySelector("#diagnostic-measured-at");
+    const now = new Date();
+    measured.dateTime = now.toISOString();
+    measured.textContent = now.toLocaleTimeString();
+    renderDiagnosticDetails(document.querySelector("#diagnostic-details"), finding.details);
+    if (localDetails) {
+      renderDiagnosticDetails(diagnosticLocalDetails, localDetails);
+      diagnosticLocal.hidden = false;
     }
+    document.querySelector("#diagnostic-probe-help").hidden =
+      request.check !== "connectivity" || finding.details["DNS lookup"] !== "Not requested";
+    diagnosticSnapshot = snapshot;
+    measuredDiagnostic = request;
+    explainDiagnostic.disabled = !snapshot;
+    resolveDiagnostic.hidden = !snapshot;
     diagnosticResult.hidden = false;
+    recordDiagnosticHistory(label, finding.status, measured.dateTime);
     setStatus(diagnosticStatus, "");
   } catch (error) {
     setStatus(diagnosticStatus, error.message, true);
@@ -150,8 +339,500 @@ diagnosticForm.addEventListener("submit", async (event) => {
     runDiagnostic.disabled = false;
     diagnosticPicker.disabled = false;
     diagnosticPort.disabled = false;
+    diagnosticProbe.disabled = false;
+  }
+}
+
+resolveDiagnostic.addEventListener("click", async () => {
+  if (!diagnosticSnapshot || resolutionBusy) return;
+  const snapshot = diagnosticSnapshot;
+  const { check, port } = measuredDiagnostic;
+  selectMode("resolution");
+  selectResolutionView("guided");
+  await loadResolutionWorkflows();
+  if (snapshot !== diagnosticSnapshot) return;
+  resolutionWorkflow.value = check === "connectivity" ? "network" : `check:${check}`;
+  if (!resolutionWorkflow.value) return;
+  resolutionPort.value = port ?? "";
+  updateResolutionFields();
+  await requestResolution(snapshot);
+});
+
+resolutionOpenDiagnostics.addEventListener("click", async () => {
+  const check = selectedMeasurement();
+  if (!check || check === "slow-computer") return;
+  selectMode("diagnostics");
+  await loadDiagnosticChecks();
+  if (measuredDiagnostic?.check === check &&
+      (check !== "ports" || (measuredDiagnostic.port ?? "") === (resolutionPort.valueAsNumber || ""))) return;
+  diagnosticPicker.value = check;
+  diagnosticPort.value = resolutionPort.value;
+  diagnosticPicker.dispatchEvent(new Event("change"));
+});
+
+resolutionForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  void requestResolution();
+});
+
+resolutionClassification.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (resolutionBusy) return;
+  const description = resolutionDescription.value.trim();
+  if (description.length < 3) {
+    setStatus(resolutionStatus, "Describe the symptom in a few words.", true);
+    return;
+  }
+  hideResolutionClarification();
+  setResolutionBusy(true);
+  setStatus(resolutionStatus, "Matching the reported issue…");
+  try {
+    const result = await sendRequest("/resolution/classify", "application/json", JSON.stringify({ description }));
+    await loadResolutionWorkflows();
+    if (result.selection) {
+      selectResolutionSuggestion(result.selection);
+    } else {
+      document.querySelector("#resolution-question").textContent = result.question;
+      resolutionChoices.replaceChildren(...result.choices.map((choice) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "secondary";
+        button.textContent = choice.label;
+        button.addEventListener("click", () => selectResolutionSuggestion(choice));
+        return button;
+      }));
+      resolutionClarification.hidden = false;
+      setStatus(resolutionStatus, "");
+    }
+  } catch (error) {
+    setStatus(resolutionStatus, error.message, true);
+  } finally {
+    setResolutionBusy(false);
   }
 });
+
+function hideResolutionClarification() {
+  resolutionClarification.hidden = true;
+  resolutionChoices.replaceChildren();
+}
+
+function selectResolutionSuggestion(choice) {
+  const value = choice.check === "connectivity" ? "network" :
+    choice.check ? `check:${choice.check}` : choice.workflow;
+  if (!Array.from(resolutionWorkflow.options).some((option) => option.value === value)) {
+    setStatus(resolutionStatus, "This issue could not be selected. Reopen Resolution to reload your options.", true);
+    return;
+  }
+  resolutionWorkflow.value = value;
+  resolutionPort.value = choice.port ?? "";
+  hideResolutionClarification();
+  clearResolution();
+  updateResolutionFields();
+  if (choice.symptom) resolutionSymptom.value = choice.symptom;
+  setResolutionBusy(false);
+  setStatus(resolutionStatus, `Selected ${choice.label}. ${runResolution.disabled ? "Choose a symptom to continue." : "Run the check or get the troubleshooting steps below."}`);
+  (runResolution.disabled ? resolutionSymptom : runResolution).focus();
+}
+
+resolutionRefine.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!resolutionCase || !resolutionObservation.value || resolutionBusy) return;
+  void requestResolution(null, resolutionObservation.value);
+});
+
+function selectedMeasurement() {
+  const choice = resolutionWorkflow.value;
+  if (choice === "network") return "connectivity";
+  return choice.startsWith("check:") ? choice.slice(6) : null;
+}
+
+async function loadResolutionWorkflows() {
+  if (resolutionWorkflows.size) return;
+  if (resolutionCatalogRequest) return resolutionCatalogRequest;
+  resolutionGuideRetry.hidden = true;
+  setStatus(resolutionGuideStatus, "Loading guided issues…");
+  resolutionCatalogRequest = (async () => {
+    try {
+      const response = await fetch("/resolution/workflows", { cache: "no-store" });
+      if (!response.ok) throw new Error(`Resolution catalog returned ${response.status}`);
+      const { workflows, checks } = await response.json();
+      const group = document.querySelector("#resolution-checks");
+      for (const check of checks) {
+        const option = document.createElement("option");
+        option.value = `check:${check.id}`;
+        option.textContent = check.label;
+        group.append(option);
+      }
+      const guides = document.querySelector("#resolution-guides");
+      for (const workflow of workflows) {
+        resolutionWorkflows.set(workflow.id, workflow);
+        const option = document.createElement("option");
+        option.value = workflow.id;
+        option.textContent = workflow.label;
+        guides.append(option);
+
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "secondary";
+        button.textContent = workflow.label;
+        button.addEventListener("click", () => selectResolutionSuggestion({ workflow: workflow.id, label: workflow.label }));
+        resolutionGuideShortcuts.append(button);
+      }
+      guides.hidden = !workflows.length;
+      setStatus(resolutionGuideStatus, workflows.length ? "" : "No guided issues are available.");
+    } catch {
+      setStatus(resolutionGuideStatus, "Couldn’t load guided issues. Check that the local app is running, then retry.", true);
+      resolutionGuideRetry.hidden = false;
+    }
+  })();
+  try {
+    await resolutionCatalogRequest;
+  } finally {
+    resolutionCatalogRequest = null;
+  }
+}
+
+function updateResolutionFields() {
+  const check = selectedMeasurement();
+  const probe = check === "connectivity" || check === "dns";
+  document.querySelector("#resolution-probe-field").hidden = !probe;
+  document.querySelector("#resolution-probe-label").textContent = check === "dns"
+    ? "Look up example.com" : "Test DNS and HTTPS at example.com";
+  document.querySelector("#resolution-port-field").hidden = check !== "ports";
+  document.querySelector("#resolution-symptom-field").hidden = Boolean(check);
+  resolutionSymptom.replaceChildren();
+  if (!check) {
+    const initial = document.createElement("option");
+    initial.value = "";
+    initial.textContent = "Choose a symptom";
+    resolutionSymptom.append(initial);
+    for (const symptom of resolutionWorkflows.get(resolutionWorkflow.value).symptoms) {
+      const option = document.createElement("option");
+      option.value = symptom.id;
+      option.textContent = symptom.label;
+      resolutionSymptom.append(option);
+    }
+    resolutionSymptom.value = "";
+  }
+  runResolution.textContent = check === "connectivity" ? "Run network check" :
+    check ? "Run check" : "Get troubleshooting steps";
+  verifyResolution.textContent = check === "connectivity" ? "Verify connection" : "Verify measurements";
+  setResolutionBusy(false);
+}
+
+function clearResolution() {
+  resolutionProbe.checked = false;
+  resolutionSnapshot = null;
+  resolutionCase = null;
+  resolutionExperience = null;
+  resolutionResult.hidden = true;
+  resolutionVerification.hidden = true;
+  resolutionManual.hidden = true;
+  verifyResolution.hidden = true;
+}
+
+resolutionWorkflow.addEventListener("change", () => {
+  hideResolutionClarification();
+  resolutionPort.value = "";
+  clearResolution();
+  updateResolutionFields();
+  setStatus(resolutionStatus, "");
+});
+
+resolutionSymptom.addEventListener("change", () => {
+  clearResolution();
+  setResolutionBusy(false);
+  setStatus(resolutionStatus, "");
+});
+
+resolutionPort.addEventListener("input", () => {
+  clearResolution();
+  setStatus(resolutionStatus, "");
+});
+
+function setResolutionBusy(busy) {
+  resolutionBusy = busy;
+  resolutionGuidePicker.disabled = busy;
+  const check = selectedMeasurement();
+  runResolution.disabled = busy || (!check && !resolutionSymptom.value);
+  verifyResolution.disabled = busy;
+  resolveDiagnostic.disabled = busy;
+  resolutionWorkflow.disabled = busy;
+  resolutionSymptom.disabled = busy || Boolean(check);
+  resolutionProbe.disabled = busy || (check !== "connectivity" && check !== "dns");
+  resolutionPort.disabled = busy || check !== "ports";
+  resolutionWorked.disabled = busy;
+  resolutionStillFailing.disabled = busy;
+  resolutionSaveOutcome.disabled = busy;
+  resolutionAttemptedStep.disabled = busy;
+  resolutionDescription.disabled = busy;
+  resolutionClassify.disabled = busy;
+  resolutionObservation.disabled = busy;
+  resolutionRefineButton.disabled = busy;
+}
+
+function renderResolution(result, issue) {
+  const { assessment, steps, escalation } = result;
+  document.querySelector("#resolution-stage").textContent = assessment.stage;
+  const state = document.querySelector("#resolution-state");
+  state.textContent = assessment.confidence;
+  state.dataset.state = assessment.status;
+  document.querySelector("#resolution-summary").textContent = assessment.summary;
+  const cause = document.querySelector("#resolution-cause");
+  cause.hidden = !assessment.possible_cause;
+  cause.textContent = assessment.possible_cause || "";
+  const hasDiagnostic = result.check && result.check !== "slow-computer";
+  resolutionEvidence.hidden = !hasDiagnostic && !Object.keys(assessment.evidence).length;
+  resolutionEvidence.open = false;
+  document.querySelector("#resolution-evidence-label").textContent = issue ? "Evidence" : "What was measured";
+  renderDiagnosticDetails(document.querySelector("#resolution-evidence-details"), assessment.evidence);
+
+  document.querySelector("#resolution-steps").replaceChildren(...steps.map((step) => {
+    const item = document.createElement("li");
+    const title = document.createElement("strong");
+    title.textContent = step.title;
+    const instructions = document.createElement("p");
+    instructions.textContent = step.instruction;
+    item.append(title, instructions);
+    if (step.source) {
+      const source = document.createElement("a");
+      source.textContent = step.source.title;
+      source.href = step.source.url;
+      source.target = "_blank";
+      source.rel = "noopener noreferrer";
+      item.append(source);
+    }
+    return item;
+  }));
+  document.querySelector("#resolution-steps-title").textContent =
+    assessment.status === "attention" ? "Steps to try" : "Next steps";
+  document.querySelector("#resolution-steps-section").hidden = !steps.length;
+  const escalationText = document.querySelector("#resolution-escalation");
+  escalationText.hidden = Boolean(issue) || !escalation;
+  escalationText.textContent = escalation || "";
+  resolutionOpenDiagnostics.hidden = !hasDiagnostic;
+  resolutionSnapshot = result.snapshot || null;
+  resolutionCase = issue;
+  resolutionManual.hidden = !issue;
+  showResolutionExperience(result.experience);
+  document.querySelector("#resolution-manual-instruction").textContent = result.verification || "";
+  verifyResolution.hidden = !resolutionSnapshot;
+  renderResolutionFollowUp(result.follow_up);
+  resolutionResult.hidden = false;
+}
+
+function showResolutionExperience(related) {
+  resolutionExperience = related || null;
+  resolutionSaveOutcome.checked = false;
+  resolutionAttemptedStepField.hidden = true;
+  document.querySelector("#resolution-feedback-options").hidden = !related;
+  const initial = document.createElement("option");
+  initial.value = "";
+  initial.textContent = "Choose the step you tried";
+  const options = (related?.options || []).map((step) => {
+    const option = document.createElement("option");
+    option.value = step.id;
+    option.textContent = step.title;
+    return option;
+  });
+  resolutionAttemptedStep.replaceChildren(initial, ...options);
+  const note = document.querySelector("#resolution-experience-note");
+  note.hidden = !related?.similar;
+  if (related?.similar) {
+    const summary = related.matching === 1 ? "1 saved case matches this guide."
+      : related.matching + " saved cases match this guide.";
+    note.textContent = related.reranked ? summary + " Their reported outcomes changed the step order."
+      : related.matching ? summary : "Saved outcomes exist for this symptom with different observations.";
+  }
+}
+
+resolutionSaveOutcome.addEventListener("change", () => {
+  resolutionAttemptedStepField.hidden = !resolutionSaveOutcome.checked;
+});
+
+async function refreshResolutionHistory() {
+  const status = document.querySelector("#resolution-history-status");
+  const list = document.querySelector("#resolution-history-list");
+  try {
+    const response = await fetch("/resolution/experience", { cache: "no-store" });
+    if (!response.ok) throw new Error("Saved case history could not be loaded.");
+    const { cases } = await response.json();
+    list.replaceChildren(...cases.map((row) => {
+      const item = document.createElement("li");
+      item.textContent = [row.title, row.outcome === "worked" ? "Worked" : "Still failing",
+        new Date(row.recorded_at).toLocaleDateString()].join(" · ");
+      return item;
+    }));
+    setStatus(status, cases.length ? "" : "No outcomes saved yet.");
+  } catch (error) {
+    setStatus(status, error.message, true);
+  }
+}
+
+resolutionHistory.addEventListener("toggle", () => {
+  if (resolutionHistory.open) void refreshResolutionHistory();
+});
+
+function renderResolutionFollowUp(followUp) {
+  resolutionRefine.hidden = !followUp;
+  resolutionObservation.replaceChildren();
+  if (!followUp) return;
+  document.querySelector("#resolution-observation-label").textContent = followUp.question;
+  const empty = document.createElement("option");
+  empty.value = "";
+  empty.textContent = "Choose what you observed";
+  resolutionObservation.append(empty);
+  for (const choice of followUp.choices) {
+    const option = document.createElement("option");
+    option.value = choice.id;
+    option.textContent = choice.label;
+    resolutionObservation.append(option);
+  }
+  resolutionObservation.value = followUp.selected || "";
+}
+
+async function requestResolution(snapshot, observation) {
+  if (runResolution.disabled) return;
+  const check = selectedMeasurement();
+  const issue = check ? null : { workflow: resolutionWorkflow.value, symptom: resolutionSymptom.value };
+  if (!snapshot && check === "dns" && !resolutionProbe.checked) {
+    setStatus(resolutionStatus, "Select Look up example.com to run this check.", true);
+    resolutionProbe.focus();
+    return;
+  }
+  const body = snapshot ? { snapshot } : issue ? { ...issue, observation } :
+    { check, probe_internet: resolutionProbe.checked };
+  if (!snapshot && check === "ports" && resolutionPort.value !== "") body.port = resolutionPort.valueAsNumber;
+  if (observation) resolutionVerification.hidden = true;
+  else clearResolution();
+  setResolutionBusy(true);
+  setStatus(resolutionStatus, snapshot || issue ? "Preparing troubleshooting steps…" : "Collecting measurements…");
+  try {
+    const path = check ? "/resolution/plan" : "/resolution/guide";
+    const result = await sendRequest(path, "application/json", JSON.stringify(body));
+    renderResolution(result, issue);
+    setStatus(resolutionStatus, "");
+  } catch (error) {
+    setStatus(resolutionStatus, error.message, true);
+  } finally {
+    setResolutionBusy(false);
+  }
+}
+
+resolutionWorked.addEventListener("click", () => reportResolutionOutcome("worked"));
+resolutionStillFailing.addEventListener("click", () => reportResolutionOutcome("still-failing"));
+
+async function reportResolutionOutcome(outcome) {
+  if (!resolutionCase || resolutionBusy) return;
+  const body = { ...resolutionCase, outcome };
+  if (resolutionSaveOutcome.checked && resolutionExperience) {
+    if (!resolutionAttemptedStep.value) {
+      setStatus(resolutionStatus, "Choose the step you tried before saving the outcome.", true);
+      resolutionAttemptedStep.focus();
+      return;
+    }
+    body.save = true;
+    body.case_token = resolutionExperience.token;
+    body.step = resolutionAttemptedStep.value;
+  }
+  setResolutionBusy(true);
+  setStatus(resolutionStatus, "Checking the reported result…");
+  resolutionVerification.hidden = true;
+  try {
+    const result = await sendRequest(
+      "/resolution/outcome", "application/json", JSON.stringify(body),
+    );
+    const title = document.querySelector("#resolution-verification-title");
+    title.dataset.state = result.state;
+    title.textContent = result.state === "reported_resolved" ? "Reported resolved" : "Still needs attention";
+    document.querySelector("#resolution-verification-message").textContent =
+      result.message + (result.saved ? " Outcome saved locally." : "");
+    const escalation = result.escalation;
+    resolutionDifferences.hidden = true;
+    renderDiagnosticDetails(document.querySelector("#resolution-comparison"), escalation ? {
+      "Issue": escalation.issue,
+      "Symptom": escalation.symptom,
+      "Outcome": escalation.outcome,
+      "Next step": escalation.next_step,
+    } : {});
+    resolutionVerification.hidden = false;
+    if (result.saved) {
+      resolutionSaveOutcome.checked = false;
+      resolutionAttemptedStepField.hidden = true;
+      document.querySelector("#resolution-feedback-options").hidden = true;
+      if (resolutionHistory.open) void refreshResolutionHistory();
+    }
+    setStatus(resolutionStatus, "");
+  } catch (error) {
+    setStatus(resolutionStatus, error.message, true);
+  } finally {
+    setResolutionBusy(false);
+  }
+}
+
+verifyResolution.addEventListener("click", async () => {
+  if (!resolutionSnapshot || verifyResolution.disabled) return;
+  if (selectedMeasurement() === "dns" && !resolutionProbe.checked) {
+    setStatus(resolutionStatus, "Select Look up example.com to repeat this check.", true);
+    resolutionProbe.focus();
+    return;
+  }
+  const body = { snapshot: resolutionSnapshot, probe_internet: resolutionProbe.checked };
+  resolutionProbe.checked = false;
+  setResolutionBusy(true);
+  setStatus(resolutionStatus, "Collecting fresh measurements…");
+  resolutionVerification.hidden = true;
+  try {
+    const result = await sendRequest("/resolution/verify", "application/json", JSON.stringify(body));
+    renderResolution(result.latest, null);
+    const title = document.querySelector("#resolution-verification-title");
+    title.dataset.state = result.state;
+    title.textContent = {
+      verified: "Internet probe verified",
+      local_verified: "Local connection verified",
+      needs_attention: "Still needs attention",
+      inconclusive: "Verification incomplete",
+      condition_cleared: "Previous condition cleared",
+      checked_again: "Measurements repeated",
+    }[result.state];
+    document.querySelector("#resolution-verification-message").textContent = result.message;
+    renderDiagnosticDetails(document.querySelector("#resolution-comparison"), {
+      "Before": result.before,
+      "After": result.after,
+    });
+    renderMeasurementComparison(result.measurements);
+    const escalation = document.querySelector("#resolution-escalation");
+    escalation.hidden = result.state !== "needs_attention" && result.state !== "inconclusive";
+    if (!escalation.hidden && !escalation.textContent) {
+      escalation.textContent = "If the issue continues, contact IT support and share the check summary.";
+    }
+    resolutionVerification.hidden = false;
+    setStatus(resolutionStatus, "");
+  } catch (error) {
+    setStatus(resolutionStatus, error.message, true);
+  } finally {
+    setResolutionBusy(false);
+  }
+});
+
+function renderMeasurementComparison(measurements) {
+  const rows = measurements.map(({ label, before, after }) => {
+    const row = document.createElement("tr");
+    row.dataset.changed = String(before !== after);
+    const title = document.createElement("th");
+    title.scope = "row";
+    title.textContent = label;
+    row.append(title, ...[before, after].map((value) => {
+      const cell = document.createElement("td");
+      cell.textContent = value === null ? "Unavailable" :
+        typeof value === "boolean" ? (value ? "Yes" : "No") : String(value);
+      return cell;
+    }));
+    return row;
+  });
+  document.querySelector("#resolution-differences-body").replaceChildren(...rows);
+  resolutionDifferences.hidden = !rows.length;
+}
 
 async function checkConnection() {
   const connection = document.querySelector("#connection");
@@ -278,10 +959,14 @@ function showDocument(payload) {
     window.document.querySelector("#welcome-text").textContent = "Ask about VPN, Wi-Fi, passwords, printers, or software.";
   }
   diagnosticsMode.hidden = !supportProduct;
+  resolutionMode.hidden = !supportProduct;
+  dashboardMode.hidden = !supportProduct;
+  historyMode.hidden = !supportProduct;
+  refreshModels.hidden = !supportProduct;
   newConversation.hidden = !supportProduct;
   summaryButton.hidden = !supportProduct || Boolean(activePdf);
   pdfScopeControl.hidden = !supportProduct;
-  window.document.querySelector("#knowledge-list").hidden = !supportProduct;
+  window.document.querySelector("#knowledge-catalog").hidden = !supportProduct;
   window.document.querySelector("#knowledge").hidden = !supportProduct;
   window.document.querySelector("#ask-document-choice").hidden = supportProduct;
   window.document.querySelector("#ask-document-label").textContent = collectionMode ? "Ask IT Support guides" : "Ask this PDF";
@@ -302,29 +987,52 @@ function showDocument(payload) {
   }
 }
 
+const modelPreferenceKey = "it-support.model";
+
 async function loadModels() {
+  if (refreshModels.disabled) return;
+  refreshModels.disabled = true;
   try {
     const response = await fetch("/models", { cache: "no-store" });
     if (!response.ok) throw new Error();
     const { models, default: preferred, backup } = await response.json();
     const available = new Set(models);
-    const automatic = available.has(preferred) ? preferred : backup;
+    const automatic = [preferred, backup].find((value) => available.has(value));
     const [automaticOption, ...choices] = modelPicker.options;
-    const activeChoice = choices.find((option) => option.value === automatic);
-    if (activeChoice && available.has(automatic)) {
-      automaticOption.text = `Automatic (${activeChoice.text})`;
-    }
     for (const option of choices) {
       option.disabled = !available.has(option.value);
+      option.text = option.text.replace(/ \(unavailable\)$/, "");
       if (option.disabled) option.text += " (unavailable)";
     }
-    if (!choices.some((option) => !option.disabled)) {
+    const activeChoice = choices.find((option) => option.value === automatic);
+    automaticOption.text = activeChoice ? `Automatic (${activeChoice.text})` : "Automatic";
+    let saved = modelPicker.value;
+    try { saved = window.localStorage.getItem(modelPreferenceKey) ?? saved; } catch {}
+    const savedChoice = choices.find((option) => option.value === saved);
+    modelPicker.value = savedChoice && !savedChoice.disabled ? saved : "";
+    if (!available.size) {
       setStatus(modelStatus, "Local Qwen models unavailable.", true);
+    } else if (savedChoice?.disabled) {
+      setStatus(modelStatus, "Saved model unavailable. Using Automatic.", true);
+    } else {
+      setStatus(modelStatus, "");
     }
   } catch {
     setStatus(modelStatus, "Model status unavailable.", true);
+  } finally {
+    refreshModels.disabled = false;
   }
 }
+
+modelPicker.addEventListener("change", () => {
+  try {
+    window.localStorage.setItem(modelPreferenceKey, modelPicker.value);
+    setStatus(modelStatus, "Model choice saved for this browser.");
+  } catch {
+    setStatus(modelStatus, "Model selected for this tab.");
+  }
+});
+refreshModels.addEventListener("click", loadModels);
 
 function showPdfChoices(guides) {
   pdfPicker.replaceChildren();
@@ -353,12 +1061,61 @@ function showPdfChoices(guides) {
 }
 
 function showKnowledge(guides) {
+  indexedGuides = guides;
+  renderKnowledge();
+}
+
+function renderKnowledge() {
   const list = document.querySelector("#knowledge-list");
   list.replaceChildren();
+  const query = knowledgeFilter.value.trim().toLowerCase();
+  const guides = indexedGuides.filter(({ filename, url }) => `${filename} ${url || ""}`.toLowerCase().includes(query));
+  setStatus(document.querySelector("#knowledge-filter-status"), !indexedGuides.length ? "No guides indexed yet." :
+    !guides.length ? "No guides match this filter." : query ? `${guides.length} of ${indexedGuides.length} sources` : "");
   for (const guide of guides) {
     const row = document.createElement("li");
     const name = document.createElement("span");
     name.textContent = guide.filename;
+    const actions = document.createElement("div");
+    actions.className = "knowledge-actions";
+    if (guide.filename.toLowerCase().endsWith(".pdf")) {
+      const ask = document.createElement("button");
+      ask.type = "button";
+      ask.className = "secondary";
+      ask.textContent = "Ask";
+      ask.setAttribute("aria-label", `Ask only ${guide.filename}`);
+      ask.addEventListener("click", async () => {
+        if (pdfPicker.disabled) return;
+        selectMode("chat");
+        if (activePdf !== guide.filename) {
+          pdfPicker.value = guide.filename;
+          await selectPdfScope();
+        }
+        promptInput.focus();
+      });
+      actions.append(ask);
+    }
+    const update = document.createElement("button");
+    update.className = "secondary";
+    update.type = "button";
+    update.textContent = "Update";
+    update.setAttribute("aria-label", `Update ${guide.filename}`);
+    update.addEventListener("click", () => {
+      if (uploadPdf.disabled) return;
+      const note = /^(?:Note|Website) - (.+)\.md$/.exec(guide.filename);
+      if (note) {
+        document.querySelector("#knowledge").open = true;
+        document.querySelector("#knowledge-title").value = note[1];
+        document.querySelector("#knowledge-url").value = guide.url || "";
+        const text = document.querySelector("#knowledge-text");
+        text.value = "";
+        text.focus();
+        setStatus(knowledgeStatus, "Enter the replacement content, then approve it to reindex this source.");
+        return;
+      }
+      replacingGuide = guide.filename;
+      pdfFile.click();
+    });
     const remove = document.createElement("button");
     remove.className = "secondary";
     remove.type = "button";
@@ -373,16 +1130,19 @@ function showKnowledge(guides) {
         const result = await response.json();
         if (!response.ok) throw new Error(result.detail);
         showDocument(result);
-        setStatus(knowledgeStatus, "Source removed from the index.");
+        setStatus(pdfStatus, `Removed ${guide.filename} from the index.`);
       } catch (error) {
-        setStatus(knowledgeStatus, error.message, true);
+        setStatus(pdfStatus, error.message, true);
         remove.disabled = false;
       }
     });
-    row.append(name, remove);
+    actions.append(update, remove);
+    row.append(name, actions);
     list.append(row);
   }
 }
+
+knowledgeFilter.addEventListener("input", renderKnowledge);
 
 knowledgeForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -462,7 +1222,9 @@ function clearConversationView() {
   playback.pause();
 }
 
-pdfPicker.addEventListener("change", async () => {
+pdfPicker.addEventListener("change", selectPdfScope);
+
+async function selectPdfScope() {
   activePdf = pdfPicker.value;
   summaryButton.hidden = Boolean(activePdf);
   setStatus(pdfScopeStatus, "");
@@ -477,7 +1239,7 @@ pdfPicker.addEventListener("change", async () => {
     pdfPicker.disabled = false;
     sendButton.disabled = false;
   }
-});
+}
 
 newConversation.addEventListener("click", async () => {
   newConversation.disabled = true;
@@ -513,11 +1275,26 @@ async function restoreConversation() {
   }
 }
 
-uploadPdf.addEventListener("click", () => pdfFile.click());
+uploadPdf.addEventListener("click", () => {
+  replacingGuide = "";
+  pdfFile.click();
+});
+pdfFile.addEventListener("cancel", () => { replacingGuide = ""; });
 pdfFile.addEventListener("change", async () => {
   const file = pdfFile.files[0];
+  const replacing = replacingGuide;
+  replacingGuide = "";
   if (!file) return;
-  if (supportProduct && !window.confirm(`Approve ${file.name} for the searchable IT Support collection?`)) {
+  const filename = replacing || file.name;
+  if (replacing && !file.name.toLowerCase().endsWith(replacing.slice(replacing.lastIndexOf(".")).toLowerCase())) {
+    setStatus(pdfStatus, "Choose a replacement in the same file format.", true);
+    pdfFile.value = "";
+    return;
+  }
+  const existing = indexedGuides.some((guide) => guide.filename === filename);
+  const approval = existing ? `Replace ${filename} with this file in the searchable index?` :
+    `Approve ${filename} for the searchable IT Support collection?`;
+  if (supportProduct && !window.confirm(approval)) {
     pdfFile.value = "";
     return;
   }
@@ -525,10 +1302,11 @@ pdfFile.addEventListener("change", async () => {
   uploadPdf.disabled = true;
   setStatus(pdfStatus, collectionMode ? "Indexing guide…" : "Indexing PDF…");
   try {
-    const query = new URLSearchParams({ filename: file.name });
+    const query = new URLSearchParams({ filename });
     const result = await sendRequest(`/documents?${query}`, file.type || "application/octet-stream", file,
       supportProduct ? approvalHeaders : {});
     showDocument(result);
+    if (existing) setStatus(pdfStatus, `Updated ${filename}.`);
     askPdf.checked = true;
   } catch (error) {
     setStatus(pdfStatus, error.message, true);

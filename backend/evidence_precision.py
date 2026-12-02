@@ -63,6 +63,44 @@ METRIC = re.compile(r"\b(?:accuracy|precision|recall|f1[ -]?score)\b", re.I)
 NUMBER = re.compile(r"(?<![\w.,])(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\s*%?(?![\w]|[.,]\d)")
 QUOTED_LABEL = re.compile(r"(?<!\w)(['\"])([A-Za-z][A-Za-z0-9 -]{0,28})\1(?!\w)")
 UNCERTAIN_VALUE = {"yes", "no", "none", "unknown", "not specified", "not available", "n/a"}
+DURATION = re.compile(r"\d+(?:\.\d+)?\s+(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?)", re.I)
+SHORT_LABEL = re.compile(r"[\w'-]+(?:\s+[\w'-]+){0,4}")
+
+
+def citation_terms(text: str) -> set[str]:
+    normalized = re.sub(r"\bcolour\b", "color", text, flags=re.I)
+    return {word.removesuffix("s") if len(word) > 3 else word for word in terms(normalized)}
+
+
+def recover_fact_citation(
+    question: str, answer: str, selected: list[Passage], candidates: list[Passage],
+) -> list[Passage]:
+    """Recover a misplaced citation for a literal fact in one retrieved guide."""
+    value = " ".join(answer.split()).strip('."“”')
+    if re.match(r"^how long\b", question, re.I):
+        if not DURATION.fullmatch(value):
+            return []
+    elif not (re.match(r"^which\b", question, re.I) and SHORT_LABEL.fullmatch(value)
+              and any(char.isalpha() for char in value) and value.casefold() not in UNCERTAIN_VALUE):
+        return []
+    if PROCEDURE.search(question) or EXPLICIT_OPTIONS.search(question):
+        return []
+    if len({filename for filename, _, _ in candidates}) != 1:
+        return []
+
+    literal = quote_pattern(value)
+    if any(literal.search(text) for _, _, text in selected):
+        return []
+    matches = [(filename, page, unit, passage)
+               for filename, page, passage in candidates
+               for unit in split_units(passage) if literal.search(unit)]
+    if len({(filename, page, unit) for filename, page, unit, _ in matches}) != 1:
+        return []
+    filename, page, unit, passage = matches[0]
+    topic = citation_terms(question) - citation_terms(value) - {"long"}
+    if not topic.intersection(citation_terms(unit)):
+        return []
+    return [(filename, page, passage)]
 
 
 def requested_metric(question: str) -> str | None:
